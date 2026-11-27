@@ -296,7 +296,8 @@ const LABEL_MENU = { BestSeller: 'Best Seller', Rekomendasi: 'Recommended', Baru
 // Foto kartu menu: ikon pengganti selalu ada di belakang, foto menutupinya (hilang sendiri jika gagal dimuat)
 function fotoKartu(m, ikon) {
   const u = urlFoto(m.FotoURL);
-  return '<span class="pk-kosong"><svg class="ikon"><use href="#' + ikon + '"/></svg></span>' +
+  // Gambar bawaan (logo Garasi Morasa oranye) selalu ada di belakang; foto menutupinya, dan hilang sendiri bila gagal dimuat
+  return '<span class="pk-kosong"><span class="logo-default" aria-hidden="true"></span></span>' +
     (u ? '<img src="' + esc(u) + '" alt="' + esc(m.NamaMenu) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
     (LABEL_MENU[m.Label] ? '<span class="pk-label pk-label-' + esc(String(m.Label).toLowerCase()) + '">' + LABEL_MENU[m.Label] + '</span>' : '');
 }
@@ -2584,7 +2585,7 @@ HALAMAN.m8 = {
   },
   hapusData: function (fn, id, koleksi, judul) {
     const self = this;
-    konfirmasi({ judul: 'Hapus ' + judul + '?', pesan: 'Data yang dihapus tidak bisa dikembalikan.', ya: 'Hapus' }).then(function (ya) {
+    konfirmasi({ judul: 'Hapus ' + judul + '?', pesan: 'Data yang dihapus tidak bisa dikembalikan.' + (fn === 'hapusMenu' ? ' Foto menunya ikut dipindah ke Sampah Google Drive.' : ''), ya: 'Hapus' }).then(function (ya) {
       if (!ya) return;
       panggil(fn, id).then(function () {
         buangBaris(S.master[koleksi], id);
@@ -2729,7 +2730,7 @@ function olahFoto(file) {
 function ukuranTeks(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 function tampilFotoMenu(src, info) {
   $('mn-foto-pratinjau').innerHTML = src ? '<img src="' + esc(src) + '" alt="Foto menu" referrerpolicy="no-referrer" onerror="this.remove()">' : '';
-  $('mn-foto-pratinjau').insertAdjacentHTML('afterbegin', '<svg class="ikon"><use href="#i-menu"/></svg>');
+  $('mn-foto-pratinjau').insertAdjacentHTML('afterbegin', '<span class="logo-default" aria-hidden="true"></span>');
   $('mn-foto-teks').textContent = src ? 'Ganti foto' : 'Pilih foto';
   $('btn-mn-foto-hapus').hidden = !src;
   if (info) $('mn-foto-info').textContent = info;
@@ -2748,7 +2749,7 @@ $('mn-foto-file').addEventListener('change', function () {
 $('btn-mn-foto-hapus').addEventListener('click', function () {
   FOTO.data = '';
   $('mn-foto').value = '';
-  tampilFotoMenu('', 'Foto dihapus saat Anda klik Simpan.');
+  tampilFotoMenu('', 'Foto akan dihapus saat Anda klik Simpan, dan file fotonya dipindah ke Sampah Google Drive.');
 });
 $('form-menu').addEventListener('submit', function (e) {
   e.preventDefault();
@@ -2767,7 +2768,13 @@ $('form-menu').addEventListener('submit', function (e) {
     $('mn-foto').value = r.url;
     FOTO.data = '';
   }) : Promise.resolve();
-  unggah.then(function () { return panggil('simpanMenu', data); }).then(function (m) { tutupModal('modal-menu'); HALAMAN.m8.simpanHasil('menu', m); toast('Menu disimpan.', 'sukses'); }).catch(gagal).finally(function () { tombolMuat($('btn-menu-simpan'), false); });
+  unggah.then(function () { return panggil('simpanMenu', data); }).then(function (m) {
+    const dibuang = m && m._fotoDibuang;
+    if (m) delete m._fotoDibuang;
+    tutupModal('modal-menu');
+    HALAMAN.m8.simpanHasil('menu', m);
+    toast(dibuang ? 'Menu disimpan. Foto lama dipindah ke Sampah Google Drive.' : 'Menu disimpan.', 'sukses');
+  }).catch(gagal).finally(function () { tombolMuat($('btn-menu-simpan'), false); });
 });
 $('form-kategori').addEventListener('submit', function (e) {
   e.preventDefault();
@@ -3240,7 +3247,7 @@ HALAMAN.m13 = {
   },
   hapus: function (fn, id, koleksi, judul) {
     const self = this;
-    konfirmasi({ judul: 'Hapus ' + judul + '?', pesan: 'Data yang dihapus tidak bisa dikembalikan.', ya: 'Hapus' }).then(function (ya) {
+    konfirmasi({ judul: 'Hapus ' + judul + '?', pesan: 'Data yang dihapus tidak bisa dikembalikan.' + (fn === 'hapusMenu' ? ' Foto menunya ikut dipindah ke Sampah Google Drive.' : ''), ya: 'Hapus' }).then(function (ya) {
       if (!ya) return;
       panggil(fn, id).then(function () {
         if (koleksi === 'pengguna') AT.pengguna = AT.pengguna.filter(function (u) { return u.ID !== id; });
