@@ -301,6 +301,12 @@ function fotoKartu(m, ikon) {
     (u ? '<img src="' + esc(u) + '" alt="' + esc(m.NamaMenu) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
     (LABEL_MENU[m.Label] ? '<span class="pk-label pk-label-' + esc(String(m.Label).toLowerCase()) + '">' + LABEL_MENU[m.Label] + '</span>' : '');
 }
+const KELOMPOK_HP = [
+  { judul: 'Penjualan', menu: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'] },
+  { judul: 'Pelanggan & menu', menu: ['m7', 'm12', 'm8', 'm9'] },
+  { judul: 'Keuangan & pengelolaan', menu: ['m10', 'm11', 'm14', 'm13'] }
+];
+const LABEL_HP = { m3: 'Denah Meja', m7: 'Pelanggan', m12: 'Menu QR', m14: 'Operasional' };
 const LABEL_TIPE = { MakanDiSini: 'Di Tempat', BawaPulang: 'Bawa Pulang', Ojol: 'Pesan Antar', PreOrder: 'Pre-order' };
 const LABEL_METODE = { Tunai: 'Tunai', QRIS: 'QRIS', Debit: 'Debit', Transfer: 'Transfer', Ewallet: 'E-wallet', Kasbon: 'Kasbon' };
 function td(label, isi, kelas) { return '<td data-l="' + esc(label) + '"' + (kelas ? ' class="' + kelas + '"' : '') + '>' + isi + '</td>'; }
@@ -535,9 +541,14 @@ function bangunNavigasi() {
     const m = MENU.filter(function (x) { return x.id === id; })[0];
     return '<button class="tab-item" type="button" data-menu="' + id + '"><svg class="ikon"><use href="#' + m.ikon + '"/></svg>' + esc(m.tab || m.judul.split(' ')[0]) + '</button>';
   }).join('') + '<button id="tab-lainnya" class="tab-item" type="button"><svg class="ikon"><use href="#i-lainnya"/></svg>Lainnya</button>';
-  $('sheet-lainnya-isi').innerHTML = MENU.filter(function (m) { return boleh(m.id); }).map(function (m) {
-    return '<button type="button" data-menu="' + m.id + '"><svg class="ikon"><use href="#' + m.ikon + '"/></svg>' + esc(m.judul) +
-      (m.id === 'm5' ? '<span class="nav-tiket" data-tiket-badge hidden></span>' : '') + '</button>';
+  // Menu HP: dikelompokkan, ikon di kotak lembut, label pendek
+  $('sheet-lainnya-isi').innerHTML = KELOMPOK_HP.map(function (k) {
+    const isi = k.menu.filter(boleh).map(function (id) {
+      const m = MENU.filter(function (x) { return x.id === id; })[0];
+      return '<button type="button" class="menu-hp-item" data-menu="' + m.id + '"><span class="menu-hp-ikon"><svg class="ikon"><use href="#' + m.ikon + '"/></svg>' +
+        (m.id === 'm5' ? '<span class="tab-angka" data-tiket-angka hidden></span>' : '') + '</span><span class="menu-hp-label">' + esc(LABEL_HP[m.id] || m.judul) + '</span></button>';
+    }).join('');
+    return isi ? '<p class="menu-hp-kelompok">' + k.judul + '</p><div class="menu-hp-grid">' + isi + '</div>' : '';
   }).join('');
   $$('#tabbar [data-menu="m5"]').forEach(function (b) { b.insertAdjacentHTML('beforeend', '<span class="tab-angka" data-tiket-angka hidden></span>'); });
   if (S.tiketRingkas) perbaruiBadgeTiket(S.tiketRingkas);
@@ -562,7 +573,7 @@ function buka(id, opsi) {
   sesiLokal.taruh('gm_menu', id);
   $$('.halaman').forEach(function (h) { h.hidden = h.id !== id; });
   $$('.nav-item').forEach(function (n) { n.classList.toggle('aktif', n.getAttribute('data-menu') === id); });
-  $$('.tab-item').forEach(function (n) { n.classList.toggle('aktif', n.getAttribute('data-menu') === id); });
+  $$('.tab-item, .menu-hp-item').forEach(function (n) { n.classList.toggle('aktif', n.getAttribute('data-menu') === id); });
   $('judul-halaman').textContent = m.judul;
   document.title = m.judul + ' · ' + (S.pengaturan.NamaToko || 'Garasi Morasa');
   $('konten').scrollTop = 0;
