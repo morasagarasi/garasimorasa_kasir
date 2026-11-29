@@ -1512,3 +1512,18 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 .indikator-cafe:not(.cafe-buka) .titik-cafe { display: none; }
 .indikator-cafe:not(.cafe-buka) .ikon-cafe-tutup { display: block; }
 /* ===== AKHIR BLOK: TAB_AKTIF_3D ===== */
+
+/* ===== BLOK: OPS_RINGKAS ===== */
+/* Operasional disederhanakan: 3 angka ringkas */
+.grid-stat-ops { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 600px) { .grid-stat-ops { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1400px) { .grid-stat-ops { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 599px) {
+  .grid-stat-ops .stat { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "ikon label nilai" "ikon sub nilai"; align-items: center; column-gap: 12px; row-gap: 2px; padding: 12px 14px; }
+  .grid-stat-ops .stat-ikon { grid-area: ikon; margin: 0; }
+  .grid-stat-ops .stat-label { grid-area: label; margin: 0; }
+  .grid-stat-ops .stat-sub { grid-area: sub; margin: 0; }
+  .grid-stat-ops .stat-nilai { grid-area: nilai; margin: 0; font-size: 20px; text-align: right; }
+}
+#kartu-izin { margin-top: 14px; }
+/* ===== AKHIR BLOK: OPS_RINGKAS ===== */

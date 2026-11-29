@@ -3660,7 +3660,30 @@ HALAMAN.m13 = {
     $('tbody-pengguna').innerHTML = '<tr><td colspan="5"><div class="skeleton"></div></td></tr>';
     panggil('daftarPengguna').then(function (d) { AT.pengguna = d; self.renderPengguna(); }).catch(gagal);
   },
+  // Izin buka/tutup cafe untuk Kasir (dipindah dari menu Operasional). Hanya Owner, atau Admin bila belum ada Owner.
+  renderIzin: function () {
+    const daftar = AT.pengguna || [];
+    const role = S.pengguna.role;
+    const aturIzin = role === 'Owner' || (role === 'Admin' && !daftar.some(function (u) { return u.Role === 'Owner' && u.Status === 'Aktif'; }));
+    const kasir = daftar.filter(function (u) { return u.Role === 'Kasir'; });
+    const lengkap = kasir.every(function (u) { return u.IzinBuka !== undefined; });
+    $('kartu-izin').classList.toggle('izin-terkunci', !aturIzin);
+    $('kartu-izin').setAttribute('data-boleh', aturIzin ? 'ya' : 'tidak');
+    if (!aturIzin) { $('ops-izin').innerHTML = '<p class="kosong">Hanya Owner yang dapat mengatur izin buka/tutup cafe.</p>'; return; }
+    const isi = function (list) {
+      $('ops-izin').innerHTML = list.length ? list.map(function (x) {
+        return '<div class="izin-baris"><span class="avatar">' + esc(inisial(x.NamaLengkap || x.Nama)) + '</span><span class="baris-teks"><strong>' + esc(x.NamaLengkap || x.Nama) + '</strong><span class="baris-sub">@' + esc(x.Username) + (x.Status !== 'Aktif' ? ' · nonaktif' : '') + '</span></span>' +
+          '<label class="saklar"><input type="checkbox" data-izin="buka" data-id="' + esc(x.ID) + '"' + (x.IzinBuka !== 'Tidak' ? ' checked' : '') + '><span class="saklar-tombol"></span>Buka</label>' +
+          '<label class="saklar"><input type="checkbox" data-izin="tutup" data-id="' + esc(x.ID) + '"' + (x.IzinTutup !== 'Tidak' ? ' checked' : '') + '><span class="saklar-tombol"></span>Tutup</label></div>';
+      }).join('') : '<p class="kosong">Belum ada pengguna dengan role Kasir.</p>';
+    };
+    if (lengkap) { isi(kasir); return; }
+    // Backend lama belum mengirim kolom izin: ambil dari data Operasional
+    const h = hariIni();
+    panggil('laporanOperasional', h, h, '').then(function (d) { isi(d.izin || []); }).catch(function () { $('ops-izin').innerHTML = '<p class="kosong">Gagal memuat izin kasir.</p>'; });
+  },
   renderPengguna: function () {
+    this.renderIzin();
     $('tbody-pengguna').innerHTML = AT.pengguna.map(function (u) {
       return '<tr>' + td('Username', '<strong>' + esc(u.Username) + '</strong>') + td('Nama lengkap', esc(u.NamaLengkap)) + td('Role', '<span class="badge ' + (u.Role === 'Admin' ? 'badge-aksen' : 'badge-abu') + '">' + esc(u.Role) + '</span>') +
         td('Status', '<span class="badge ' + (u.Status === 'Aktif' ? 'badge-hijau' : 'badge-abu') + '">' + esc(u.Status) + '</span>') +
@@ -3866,7 +3889,7 @@ $('form-pengguna').addEventListener('submit', function (e) {
 // ===== BLOK: M14_OPERASIONAL =====
 // Status cafe (buka/tutup), shift karyawan, rekap jam kerja, peringkat, riwayat & jejak audit.
 // Semua keputusan (izin, kunci transaksi, validasi waktu) tetap diputuskan server; halaman ini hanya menampilkan.
-const OPS = { data: null, tab: 'ringkasan' };
+const OPS = { data: null, tab: 'jam' };
 function adminKah() { return !!S.pengguna && (S.pengguna.role === 'Admin' || S.pengguna.role === 'Owner'); }
 function detikSejak(s) { const d = keDate(s); return d ? Math.max(0, Math.floor((kini() - d) / 1000)) : 0; }
 function jamMenitDetik(det) { det = Math.max(0, Math.floor(det)); return pad(Math.floor(det / 3600)) + ':' + pad(Math.floor(det % 3600 / 60)) + ':' + pad(det % 60); }
@@ -4389,7 +4412,7 @@ HALAMAN.m14 = {
     renderOpsGlobal();
     this.renderStatus();
     this.aturAkses();
-    if (OPS.data) this.render(); else $('ops-kpi').innerHTML = kerangka('stat', 6);
+    if (OPS.data) this.render(); else $('ops-kpi').innerHTML = kerangka('stat', 3);
     renderKas();
     this.muat();
   },
@@ -4397,15 +4420,13 @@ HALAMAN.m14 = {
   aturAkses: function () {
     const admin = adminKah(), d = OPS.data;
     $$('#ops-tab [data-admin]').forEach(function (b) { b.hidden = !admin; });
-    $$('#ops-tab [data-izin]').forEach(function (b) { b.hidden = !(d && d.aturIzin); });
     $$('#ops-tab [data-kas]').forEach(function (b) { b.hidden = !bolehKas(); });
-    if (OPS.tab === 'kas' && !bolehKas()) OPS.tab = 'ringkasan';
+    if (OPS.tab === 'kas' && !bolehKas()) OPS.tab = 'jam';
     $('ops-karyawan').hidden = !admin;
     $('btn-ops-shift-manual').hidden = !admin;
-    if (!admin && ['riwayat', 'aktivitas', 'izin'].indexOf(OPS.tab) > -1) OPS.tab = 'ringkasan';
-    if (OPS.tab === 'izin' && !(d && d.aturIzin)) OPS.tab = 'ringkasan';
+    if (!admin && ['riwayat', 'aktivitas'].indexOf(OPS.tab) > -1) OPS.tab = 'jam';
     $$('#ops-tab button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-tab') === OPS.tab); });
-    ['ringkasan', 'jam', 'kas', 'riwayat', 'aktivitas', 'izin'].forEach(function (t) { $('ops-panel-' + t).hidden = t !== OPS.tab; });
+    ['jam', 'kas', 'riwayat', 'aktivitas'].forEach(function (t) { $('ops-panel-' + t).hidden = t !== OPS.tab; });
   },
   preset: function (p) {
     const h = hariIni();
@@ -4479,17 +4500,26 @@ HALAMAN.m14 = {
     const stat = function (ikon, label, nilai, sub, kelas) {
       return '<div class="stat ' + (kelas || '') + '"><span class="stat-ikon"><svg class="ikon"><use href="#' + ikon + '"/></svg></span><span class="stat-label">' + esc(label) + '</span><strong class="stat-nilai">' + esc(nilai) + '</strong><span class="stat-sub">' + esc(sub) + '</span></div>';
     };
-    const aktif = k.karyawanAktif;
-    $('ops-kpi').innerHTML = [
-      stat(o.periode ? 'i-cek' : 'i-kunci', 'Status cafe', o.periode ? 'Aktif' : 'Tutup', o.periode ? 'sejak ' + fmtJamWit(o.periode.Mulai) : o.ditutupHariIni ? 'ditutup ' + fmtJamWit(o.ditutupHariIni.Selesai) : 'belum dibuka hari ini', o.periode ? 'stat-ops-buka' : 'stat-ops-tutup'),
-      stat('i-jam', 'Jam operasional hari ini', fmtDurasiMenit(k.menitHariIni), fmtTanggal(hariIni())),
-      stat('i-laporan', 'Operasional bulan ini', fmtJamAngka(k.menitBulanIni), namaBulan(hariIni().slice(0, 7))),
-      stat('i-pelanggan', admin ? 'Karyawan sedang bekerja' : 'Shift saya', admin ? aktif.length + ' orang' : (aktif.length ? 'Berjalan' : 'Tidak aktif'), aktif.length ? aktif.map(function (x) { return x.nama; }).slice(0, 3).join(', ') + (aktif.length > 3 ? ' +' + (aktif.length - 3) : '') : 'belum ada shift berjalan'),
-      stat('i-laba', admin ? 'Total jam kerja karyawan' : 'Jam kerja saya', fmtJamAngka(k.menitKerja), 'tervalidasi · ' + fmtTanggal(d.dari) + ' – ' + fmtTanggal(d.sampai)),
-      stat('i-produk', admin ? 'Jam kerja terbanyak' : 'Peringkat saya', k.terbanyak ? k.terbanyak.nama : '–', k.terbanyak ? fmtJamAngka(k.terbanyak.menit) + ' · ' + namaBulan(d.bulanPeringkat) : 'belum ada shift selesai', 'stat-gelap')
-    ].join('');
-    this.renderGrafik();
-    this.renderPeringkat();
+    // Tiga angka ringkas untuk rentang yang dipilih (status hari ini sudah tampil di kartu atas)
+    const rentang = fmtTanggal(d.dari) + ' – ' + fmtTanggal(d.sampai);
+    if (admin) {
+      const menitOps = d.grafik.harian.reduce(function (t, x) { return t + num(x.menit); }, 0);
+      const sesiTutup = (d.kas || []).filter(function (x) { return x.Status === 'Selesai'; }).length;
+      const sel = num(k.selisihKas);
+      $('ops-kpi').innerHTML = [
+        stat('i-cek', 'Hari cafe buka', ribu(k.hariBuka) + ' hari', rentang),
+        stat('i-jam', 'Total jam operasional', fmtJamAngka(menitOps), rentang),
+        stat('i-laci', 'Selisih kas laci', sesiTutup ? teksSelisih(sel) : '–', sesiTutup ? sesiTutup + ' sesi kas ditutup' : 'belum ada sesi kas ditutup', sel < 0 ? 'stat-merah' : '')
+      ].join('');
+    } else {
+      const saya = d.rekap[0] || { hariMasuk: 0, shift: 0, menit: 0, lembur: 0 };
+      $('ops-kpi').innerHTML = [
+        stat('i-cek', 'Hari masuk saya', ribu(saya.hariMasuk) + ' hari', rentang),
+        stat('i-jam', 'Jam kerja saya', fmtJamAngka(k.menitKerja), 'shift yang sudah selesai'),
+        stat('i-laba', 'Lembur', saya.lembur ? fmtJamAngka(saya.lembur) : '–', 'di atas ' + fmtJamAngka(d.batasMenit) + ' per hari')
+      ].join('');
+    }
+    if (admin && OPS.tab === 'riwayat') this.renderGrafik();
     this.renderTabel();
   },
   renderGrafik: function () {
@@ -4503,48 +4533,6 @@ HALAMAN.m14 = {
         datasets: [{ label: 'Operasional', data: g.harian.map(function (s) { return jam(s.menit); }), backgroundColor: '#F57C1F', borderRadius: 5, maxBarThickness: 34 }] },
       options: { maintainAspectRatio: false, animation: { duration: 200 }, plugins: { legend: { display: false }, tooltip: tip }, scales: { y: sumbuJam, x: { grid: { display: false } } } }
     });
-    const r = d.rekap.slice(0, 12);
-    grafik('grafik-ops-karyawan', {
-      type: 'bar',
-      data: { labels: r.map(function (x) { return x.nama; }), datasets: [{ label: 'Jam kerja', data: r.map(function (x) { return jam(x.menit); }), backgroundColor: r.map(function (_, i) { return i === 0 ? '#F57C1F' : '#2A2F33'; }), borderRadius: 5, maxBarThickness: 26 }] },
-      options: { indexAxis: 'y', maintainAspectRatio: false, animation: { duration: 200 }, plugins: { legend: { display: false }, tooltip: tip }, scales: { x: sumbuJam, y: { grid: { display: false } } } }
-    });
-    grafik('grafik-ops-bulanan', {
-      type: 'bar',
-      data: { labels: g.bulanan.map(function (b) { return keDate(b.bulan + '-01').toLocaleDateString('id-ID', { month: 'short', year: '2-digit' }); }),
-        datasets: [{ label: 'Jam kerja karyawan', data: g.bulanan.map(function (b) { return jam(b.kerja); }), backgroundColor: '#2A2F33', borderRadius: 5, maxBarThickness: 26 },
-          { label: 'Jam operasional cafe', data: g.bulanan.map(function (b) { return jam(b.operasional); }), backgroundColor: '#F57C1F', borderRadius: 5, maxBarThickness: 26 }] },
-      options: { maintainAspectRatio: false, animation: { duration: 200 }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } }, tooltip: tip }, scales: { y: sumbuJam, x: { grid: { display: false } } } }
-    });
-    grafik('grafik-ops-shift', {
-      type: 'bar',
-      data: { labels: r.map(function (x) { return x.nama; }),
-        datasets: [{ type: 'bar', label: 'Jumlah shift', data: r.map(function (x) { return x.shift; }), backgroundColor: '#F8C9A0', borderRadius: 5, maxBarThickness: 34, yAxisID: 'y' },
-          { type: 'line', label: 'Rata-rata jam/shift', data: r.map(function (x) { return jam(x.rataShift); }), borderColor: '#2A2F33', backgroundColor: '#2A2F33', tension: .3, yAxisID: 'y1' }] },
-      options: { maintainAspectRatio: false, animation: { duration: 200 }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, boxHeight: 12 } },
-        tooltip: { callbacks: { label: function (c) { return c.dataset.label + ': ' + (c.dataset.yAxisID === 'y1' ? String(c.raw).replace('.', ',') + ' jam' : c.raw + ' shift'); } } } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#EEE9E4' }, title: { display: true, text: 'shift' } },
-          y1: { beginAtZero: true, suggestedMax: 2, position: 'right', grid: { display: false }, ticks: { maxTicksLimit: 6, callback: function (v) { return String(Math.round(v * 10) / 10).replace('.', ',') + ' j'; } } }, x: { grid: { display: false } } } }
-    });
-  },
-  renderPeringkat: function () {
-    const d = OPS.data, p = d.peringkat;
-    $('ops-bulan-peringkat').textContent = keDate(d.bulanPeringkat + '-01').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-    if (!p.length) {
-      $('ops-podium').innerHTML = '<p class="kosong">Belum ada shift selesai pada bulan ini.</p>';
-      $('ops-peringkat').innerHTML = '';
-      return;
-    }
-    const kartu = function (x, i) {
-      return '<div class="podium podium-' + (i + 1) + '"><span class="podium-avatar">' + esc(inisial(x.nama)) + '<b>' + (i + 1) + '</b></span><strong class="podium-nama">' + esc(x.nama) + '</strong>' +
-        '<span class="podium-jam angka">' + esc(fmtJamAngka(x.menit)) + '</span><span class="podium-sub">' + x.hariMasuk + ' hari · ' + x.shift + ' shift · rata-rata ' + esc(fmtJamAngka(x.rataShift)) + '/shift</span></div>';
-    };
-    const top = p.slice(0, 3);
-    const urut = top.length === 3 ? [1, 0, 2] : top.length === 2 ? [1, 0] : [0];
-    $('ops-podium').innerHTML = urut.map(function (i) { return kartu(top[i], i); }).join('');
-    $('ops-peringkat').innerHTML = p.slice(3, 10).map(function (x, i) {
-      return '<div class="baris"><span class="peringkat-no">' + (i + 4) + '</span><span class="baris-teks"><strong>' + esc(x.nama) + '</strong><span class="baris-sub">' + x.hariMasuk + ' hari · ' + x.shift + ' shift</span></span><span class="baris-nilai angka">' + esc(fmtJamAngka(x.menit)) + '</span></div>';
-    }).join('');
   },
   renderTabel: function () {
     const d = OPS.data, admin = d.admin;
@@ -4613,11 +4601,6 @@ HALAMAN.m14 = {
       return '<tr>' + td('Waktu', esc(fmtWaktu(l.Waktu))) + td('Pengguna', '<strong>' + esc(l.Nama) + '</strong><span class="baris-sub">' + esc(l.Role) + '</span>') +
         td('Hasil', '<span class="badge ' + kelas + '">' + esc(l.Hasil.replace('Login ', '')) + '</span>') + td('Keterangan', '<span class="teks-kecil">' + esc(l.Keterangan || '') + '</span>') + '</tr>';
     }).join('') : '<tr><td colspan="4" class="kosong">Belum ada riwayat login pada rentang ini.</td></tr>';
-    $('ops-izin').innerHTML = d.izin.length ? d.izin.map(function (x) {
-      return '<div class="izin-baris"><span class="avatar">' + esc(inisial(x.Nama)) + '</span><span class="baris-teks"><strong>' + esc(x.Nama) + '</strong><span class="baris-sub">@' + esc(x.Username) + (x.Status !== 'Aktif' ? ' · nonaktif' : '') + '</span></span>' +
-        '<label class="saklar"><input type="checkbox" data-izin="buka" data-id="' + esc(x.ID) + '"' + (x.IzinBuka !== 'Tidak' ? ' checked' : '') + '><span class="saklar-tombol"></span>Buka</label>' +
-        '<label class="saklar"><input type="checkbox" data-izin="tutup" data-id="' + esc(x.ID) + '"' + (x.IzinTutup !== 'Tidak' ? ' checked' : '') + '><span class="saklar-tombol"></span>Tutup</label></div>';
-    }).join('') : '<p class="kosong">Belum ada pengguna dengan role Kasir.</p>';
   },
   bukaKoreksi: function (jenis, id) {
     const d = OPS.data, adalah = function (x) { return x.ID === id; };
@@ -4645,9 +4628,7 @@ HALAMAN.m14 = {
     const lembar = [{ nama: 'Rekap Jam Kerja', kolom: ['No', 'Nama Karyawan', 'Role', 'Hari Masuk', 'Jumlah Shift', 'Total Jam Kerja', 'Rata-rata Jam/Shift', 'Rata-rata Jam/Hari', 'Lembur (jam)'],
       baris: d.rekap.map(function (r, i) { return [i + 1, r.nama, r.role || '', r.hariMasuk, r.shift, jamA(r.menit), jamA(r.rataShift), jamA(r.rataHari), jamA(r.lembur)]; }) },
     { nama: 'Riwayat Kehadiran', kolom: ['Karyawan', 'Role', 'Tanggal', 'Mulai', 'Selesai', 'Durasi (jam)', 'Status', 'Keterangan'],
-      baris: d.shift.map(function (s) { return [s.NamaPengguna, s.Role, s.Tanggal, s.Mulai, s.Selesai || '', jamA(s.DurasiMenit), s.Status === 'Selesai' ? 'Tervalidasi' : s.Status, s.Catatan || '']; }) },
-    { nama: 'Peringkat', kolom: ['Peringkat', 'Nama Karyawan', 'Total Jam Kerja', 'Hari Masuk', 'Jumlah Shift', 'Rata-rata Jam/Shift'],
-      baris: d.peringkat.map(function (r, i) { return [i + 1, r.nama, jamA(r.menit), r.hariMasuk, r.shift, jamA(r.rataShift)]; }) }];
+      baris: d.shift.map(function (s) { return [s.NamaPengguna, s.Role, s.Tanggal, s.Mulai, s.Selesai || '', jamA(s.DurasiMenit), s.Status === 'Selesai' ? 'Tervalidasi' : s.Status, s.Catatan || '']; }) }];
     if ((d.kas || []).length) {
       lembar.push({ nama: 'Kas Laci', kolom: ['Tanggal', 'Sesi', 'Dibuka', 'Dibuka Oleh', 'Ditutup', 'Ditutup Oleh', 'Modal Awal', 'Penjualan Tunai', 'Pelunasan Kasbon Tunai', 'Kas Masuk', 'Kas Keluar', 'Setoran', 'Kas Seharusnya', 'Uang Fisik', 'Selisih', 'Status', 'Catatan'],
         baris: d.kas.map(function (x) { const ada = function (v) { return v === undefined || v === null ? '' : num(v); }; return [x.Tanggal, x.NoSesi, x.Mulai, x.DibukaOleh, x.Selesai || '', x.DitutupOleh || '', num(x.ModalAwal), ada(x.TunaiPenjualan), ada(x.TunaiKasbon), num(x.KasMasuk), num(x.KasKeluar), num(x.Setoran), ada(x.KasSeharusnya), x.Status === 'Aktif' ? '' : num(x.KasFisik), x.Status === 'Aktif' ? '' : num(x.Selisih), x.Status === 'Aktif' ? 'Terbuka' : 'Ditutup', x.Catatan || '']; }) });
@@ -4675,8 +4656,8 @@ HALAMAN.m14 = {
     const k = d.kpi;
     let h = '<div class="cl-kepala"><img class="cl-logo" src="' + logoSrc() + '" alt=""><div><strong>' + esc(S.pengaturan.NamaToko || 'Garasi Morasa') + '</strong><span>Coffee &amp; Roastery</span></div></div>' +
       '<h1 class="cl-judul">Laporan Operasional &amp; Jam Kerja</h1><p class="cl-sub">' + esc(fmtTanggal(d.dari, true)) + ' – ' + esc(fmtTanggal(d.sampai, true)) + ' · dicetak ' + esc(fmtWaktu(waktuStr(kini()))) + ' WIT oleh ' + esc(S.pengguna.nama) + '</p>' +
-      '<div class="cl-ringkas"><div><span>Operasional bulan ini</span><strong>' + esc(fmtJamAngka(k.menitBulanIni)) + '</strong></div><div><span>Total jam kerja</span><strong>' + esc(fmtJamAngka(k.menitKerja)) + '</strong></div>' +
-      '<div><span>Jam kerja terbanyak</span><strong>' + esc(k.terbanyak ? k.terbanyak.nama + ' (' + fmtJamAngka(k.terbanyak.menit) + ')' : '–') + '</strong></div><div><span>Hari cafe buka</span><strong>' + k.hariBuka + ' hari</strong></div></div>' +
+      '<div class="cl-ringkas"><div><span>Hari cafe buka</span><strong>' + k.hariBuka + ' hari</strong></div><div><span>Jam operasional</span><strong>' + esc(fmtJamAngka(d.grafik.harian.reduce(function (t, x) { return t + num(x.menit); }, 0))) + '</strong></div>' +
+      '<div><span>Total jam kerja karyawan</span><strong>' + esc(fmtJamAngka(k.menitKerja)) + '</strong></div>' + (d.admin ? '<div><span>Selisih kas laci</span><strong>' + esc(teksSelisih(num(k.selisihKas))) + '</strong></div>' : '') + '</div>' +
       '<h2>Rekapitulasi jam kerja</h2>' + tabel(['No', 'Nama Karyawan', 'Hari Masuk', 'Jumlah Shift', 'Total Jam Kerja', 'Rata-rata Jam/Shift', 'Lembur'],
         d.rekap.map(function (r, i) { return [i + 1, r.nama, r.hariMasuk, r.shift, fmtJamAngka(r.menit), fmtJamAngka(r.rataShift), r.lembur ? fmtJamAngka(r.lembur) : '–']; }));
     if (d.admin) {
@@ -4699,7 +4680,13 @@ HALAMAN.m14 = {
 $('ops-preset').addEventListener('click', function (e) { const b = e.target.closest('[data-preset]'); if (b) { HALAMAN.m14.preset(b.getAttribute('data-preset')); HALAMAN.m14.muat(); } });
 $('btn-ops-tampil').addEventListener('click', function () { $$('#ops-preset button').forEach(function (b) { b.classList.remove('aktif'); }); HALAMAN.m14.muat(); });
 $('ops-karyawan').addEventListener('change', function () { HALAMAN.m14.muat(); });
-$('ops-tab').addEventListener('click', function (e) { const b = e.target.closest('[data-tab]'); if (b) { OPS.tab = b.getAttribute('data-tab'); HALAMAN.m14.aturAkses(); } });
+$('ops-tab').addEventListener('click', function (e) {
+  const b = e.target.closest('[data-tab]');
+  if (!b) return;
+  OPS.tab = b.getAttribute('data-tab');
+  HALAMAN.m14.aturAkses();
+  if (OPS.tab === 'riwayat' && OPS.data && OPS.data.admin) HALAMAN.m14.renderGrafik();
+});
 $('btn-ops-buka').addEventListener('click', function () { aksiBukaCafe(this); });
 $('btn-ops-tutup').addEventListener('click', function () { aksiTutupCafe(this); });
 $('btn-ops-shift').addEventListener('click', function () { aksiShift(this); });
@@ -4721,7 +4708,7 @@ $('m14').addEventListener('click', function (e) {
     if (p) tampilRekap(Object.assign({ NoPeriode: p.NoPeriode, Mulai: p.Mulai, Selesai: p.Selesai, DurasiMenit: p.DurasiMenit }, p.Rekap));
   }
 });
-$('m14').addEventListener('change', function (e) {
+$('kartu-izin').addEventListener('change', function (e) {
   const c = e.target.closest('[data-izin]');
   if (!c) return;
   const id = c.getAttribute('data-id');
@@ -4729,7 +4716,7 @@ $('m14').addEventListener('change', function (e) {
   c.disabled = true;
   panggil('simpanIzinKasir', { penggunaId: id, izinBuka: ambilNilai('buka'), izinTutup: ambilNilai('tutup') }).then(function () {
     toast('Izin diperbarui.', 'sukses');
-    const x = OPS.data.izin.filter(function (i) { return i.ID === id; })[0];
+    const x = (AT.pengguna || []).filter(function (i) { return i.ID === id; })[0];
     if (x) { x.IzinBuka = ambilNilai('buka'); x.IzinTutup = ambilNilai('tutup'); }
   }).catch(function (err) { c.checked = !c.checked; gagal(err); }).finally(function () { c.disabled = false; });
 });

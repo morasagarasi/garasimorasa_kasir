@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Garasi Morasa">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/style.css?v=2026.11.30.7">
+<link rel="stylesheet" href="css/style.css?v=2026.11.30.8">
 </head>
 <body>
 
@@ -856,43 +856,13 @@
         <div id="ops-kpi" class="grid-stat grid-stat-ops"></div>
 
         <div id="ops-tab" class="segmen ops-tab">
-          <button type="button" data-tab="ringkasan" class="aktif">Ringkasan</button>
-          <button type="button" data-tab="jam">Jam kerja</button>
+          <button type="button" data-tab="jam" class="aktif">Jam kerja</button>
           <button type="button" data-tab="kas" data-kas>Kas laci</button>
           <button type="button" data-tab="riwayat" data-admin>Buka &amp; tutup</button>
-          <button type="button" data-tab="aktivitas" data-admin>Aktivitas</button>
-          <button type="button" data-tab="izin" data-izin>Izin kasir</button>
+          <button type="button" data-tab="aktivitas" data-admin>Riwayat &amp; audit</button>
         </div>
 
-        <div id="ops-panel-ringkasan" class="ops-panel">
-          <div class="grid-ops">
-            <div class="kartu">
-              <div class="kartu-kepala"><h3 id="ops-judul-harian" class="kartu-judul">Jam operasional harian</h3></div>
-              <div class="grafik"><canvas id="grafik-ops-harian" aria-label="Grafik jam operasional harian"></canvas></div>
-            </div>
-            <div class="kartu">
-              <div class="kartu-kepala"><h3 class="kartu-judul">Peringkat jam kerja</h3><span id="ops-bulan-peringkat" class="badge"></span></div>
-              <div id="ops-podium" class="ops-podium"></div>
-              <div id="ops-peringkat" class="ops-peringkat"></div>
-            </div>
-          </div>
-          <div class="grid-2">
-            <div class="kartu">
-              <h3 class="kartu-judul">Total jam kerja per karyawan</h3>
-              <div class="grafik"><canvas id="grafik-ops-karyawan" aria-label="Grafik jam kerja per karyawan"></canvas></div>
-            </div>
-            <div class="kartu">
-              <h3 class="kartu-judul">Perbandingan 6 bulan</h3>
-              <div class="grafik"><canvas id="grafik-ops-bulanan" aria-label="Grafik perbandingan jam bulanan"></canvas></div>
-            </div>
-          </div>
-          <div class="kartu">
-            <h3 class="kartu-judul">Produktivitas berdasarkan shift</h3>
-            <div class="grafik"><canvas id="grafik-ops-shift" aria-label="Grafik jumlah shift dan rata-rata jam per shift"></canvas></div>
-          </div>
-        </div>
-
-        <div id="ops-panel-jam" class="ops-panel" hidden>
+        <div id="ops-panel-jam" class="ops-panel">
           <div class="kartu">
             <div class="kartu-kepala"><h3 class="kartu-judul">Rekapitulasi jam kerja</h3><span id="ops-batas" class="teks-redup teks-kecil"></span></div>
             <div class="tabel-wrap">
@@ -927,6 +897,10 @@
         </div>
 
         <div id="ops-panel-riwayat" class="ops-panel" hidden>
+          <div class="kartu">
+            <div class="kartu-kepala"><h3 id="ops-judul-harian" class="kartu-judul">Jam operasional harian</h3></div>
+            <div class="grafik"><canvas id="grafik-ops-harian" aria-label="Grafik jam operasional harian"></canvas></div>
+          </div>
           <div class="kartu">
             <h3 class="kartu-judul">Riwayat buka &amp; tutup cafe</h3>
             <div class="tabel-wrap">
@@ -965,14 +939,6 @@
                 <tbody id="tbody-ops-log"></tbody>
               </table>
             </div>
-          </div>
-        </div>
-
-        <div id="ops-panel-izin" class="ops-panel" hidden>
-          <div class="kartu">
-            <div class="kartu-kepala"><h3 class="kartu-judul">Izin buka &amp; tutup cafe untuk Kasir</h3></div>
-            <p class="teks-redup teks-kecil">Kasir yang diizinkan dapat membuka dan menutup cafe satu kali per hari. Membuka kembali setelah ditutup tetap hanya bisa dilakukan Admin/Owner.</p>
-            <div id="ops-izin" class="ops-izin"></div>
           </div>
         </div>
       </section>
@@ -1064,6 +1030,11 @@
             </table>
           </div>
         </div>
+        <div id="kartu-izin" class="kartu m13-panel" data-panel="pengguna" hidden>
+          <div class="kartu-kepala"><h3 class="kartu-judul">Izin buka &amp; tutup cafe untuk Kasir</h3></div>
+          <p class="teks-redup teks-kecil">Kasir yang diizinkan dapat membuka dan menutup cafe di menu Operasional. Membuka kembali setelah ditutup tetap tercatat di jejak audit.</p>
+          <div id="ops-izin" class="ops-izin"></div>
+        </div>
       </section>
 <!-- ===== AKHIR BLOK: M13_PENGATURAN ===== -->
 
@@ -1083,7 +1054,7 @@
         <button id="btn-pasang-hp" class="tombol tombol-garis" type="button" hidden><svg class="ikon"><use href="#i-pasang"/></svg>Pasang aplikasi</button>
         <button id="btn-keluar-hp" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-keluar"/></svg>Keluar</button>
       </div>
-      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.7</p>
+      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.8</p>
     </div>
   </div>
 </div>
@@ -1636,7 +1607,7 @@
 </div>
 <!-- ===== AKHIR BLOK: MODAL ===== -->
 
-<script src="js/config.js?v=2026.11.30.7"></script>
-<script src="js/app.js?v=2026.11.30.7"></script>
+<script src="js/config.js?v=2026.11.30.8"></script>
+<script src="js/app.js?v=2026.11.30.8"></script>
 </body>
 </html>
