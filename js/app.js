@@ -3684,6 +3684,33 @@ $('btn-hapus-contoh').addEventListener('click', function () {
     });
   }).catch(gagal).finally(function () { tombolMuat(btn, false); });
 });
+$('btn-reset-transaksi').addEventListener('click', function () {
+  const btn = this;
+  if (!navigator.onLine) { toast('Butuh koneksi internet.', 'error'); return; }
+  tombolMuat(btn, true);
+  panggil('resetTransaksi', { jalankan: false }).then(function (d) {
+    tombolMuat(btn, false);
+    if (!d.rincian.length) { toast('Belum ada transaksi. Aplikasi sudah bersih.', 'sukses'); return; }
+    const isi = d.rincian.map(function (x) { return x.jumlah + ' ' + x.nama; }).join(', ');
+    const antre = Antrean.daftar().length;
+    return konfirmasi({
+      judul: 'Hapus SEMUA transaksi?',
+      pesan: 'Yang akan dihapus: ' + isi + '. Stok bahan dikembalikan, menu & data master tetap. Tindakan ini TIDAK bisa dibatalkan.' +
+        (antre ? ' Perhatian: ada ' + antre + ' data offline di perangkat ini yang belum terkirim.' : ''),
+      ya: 'Hapus semua', input: { label: 'Ketik HAPUS untuk mengonfirmasi', wajib: true }
+    }).then(function (teks) {
+      if (!teks) return;
+      if (teks.trim().toUpperCase() !== 'HAPUS') { toast('Konfirmasi salah. Ketik HAPUS (huruf besar).', 'error'); return; }
+      tombolMuat(btn, true);
+      return panggil('resetTransaksi', { jalankan: true, konfirmasi: teks }).then(function (h) {
+        S.dashboard = null; S.pesananAktif = []; S.pesananLokal = []; simpanPesananLokal();
+        B.lunas = null; LP.data = null; OPS.data = null; KS.data = null; PK.data = null; ST.riwayat = null; QR.data = null;
+        toast('Semua transaksi dihapus. Stok ' + h.stokKembali + ' bahan dikembalikan. Aplikasi siap dipakai dari nol.', 'sukses');
+        return segarkanSemua().then(function () { return segarkanStatusOps(); });
+      });
+    });
+  }).catch(gagal).finally(function () { tombolMuat(btn, false); });
+});
 // ===== AKHIR BLOK: HAPUS_CONTOH =====
 
 

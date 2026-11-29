@@ -1558,3 +1558,7 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 .lunas-cetak { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--accent-dark); }
 .lunas-cetak .ikon { width: 14px; height: 14px; }
 #m4-tab .badge { margin-left: 4px; }
+/* Jarak antar kartu yang bertumpuk (tidak di dalam grid) agar tidak menempel */
+.halaman > .kartu:not(:last-child), .ops-panel > .kartu:not(:last-child), .m13-panel + .m13-panel { margin-bottom: 14px; }
+.kartu-bahaya { border-color: #F3C7C2; background: linear-gradient(180deg, #FFF8F7, #fff 60%); }
+.kartu-bahaya .kartu-judul { color: var(--merah); }
