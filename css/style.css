@@ -1562,3 +1562,36 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 .halaman > .kartu:not(:last-child), .ops-panel > .kartu:not(:last-child), .m13-panel + .m13-panel { margin-bottom: 14px; }
 .kartu-bahaya { border-color: #F3C7C2; background: linear-gradient(180deg, #FFF8F7, #fff 60%); }
 .kartu-bahaya .kartu-judul { color: var(--merah); }
+
+/* ===== BLOK: TEKS_AREA ===== */
+/* Kolom teks panjang memakai huruf yang sama dengan aplikasi (bukan huruf mesin ketik bawaan browser) */
+textarea.input { font-family: inherit; font-size: 15px; line-height: 1.5; padding: 10px 12px; min-height: 76px; resize: vertical; }
+.input::placeholder { font-family: inherit; color: #A3A8AD; font-weight: 500; opacity: 1; }
+textarea.input::placeholder { font-size: 14px; }
+/* ===== AKHIR BLOK: TEKS_AREA ===== */
+/* Persetujuan atasan & refund */
+.input-pin { letter-spacing: .5em; font-size: 22px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+.input-pin::placeholder { letter-spacing: .4em; font-size: 18px; }
+.pin-wrap .saklar-kecil { min-height: 36px; font-size: 13px; margin-top: 4px; }
+.kartu-refund { opacity: .72; }
+.kartu-refund .baris-nilai { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.kartu-refund .baris-nilai .badge { text-decoration: none; }
+#modal-setuju .pesan-error { margin-top: 8px; }
+#sj-pesan { margin: 0 0 12px; }
+/* Tombol Simpan sebagai Draft (tingkat kedua di bawah Kirim ke dapur & Bayar) */
+#m2-panel .tombol-draft { margin-top: 10px; min-height: 48px; font-size: 15px; font-weight: 700; border-radius: 14px; background: #fff; }
+#m2-panel .tombol-draft:not(:disabled):hover { border-color: var(--accent); color: var(--accent-dark); }
+#m2-panel .tombol-draft:disabled { opacity: .5; }
+.m2-aksi-kecil { align-items: center; gap: 6px 14px; margin-top: 8px; }
+.m2-aksi-kecil .teks-kecil { font-size: 12.5px; }
+
+/* ===== BLOK: MEJA_LUNAS ===== */
+/* Meja "Sudah bayar" (tamu masih duduk) */
+.st-lunas { border-color: #93C5FD; background: repeating-linear-gradient(135deg, #EFF6FF 0 8px, #E3EEFD 8px 16px); color: #1D4ED8; }
+.badge-st-lunas { background: #EAF0FD; color: #1D4ED8; }
+.catatan-hijau { background: #EAF0FD; color: #1E3A8A; font-size: 13.5px; font-weight: 600; padding: 10px 12px; border-radius: var(--radius-sm); margin: 10px 0; }
+.saklar-duduk { margin: 4px 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; align-items: center; }
+.saklar-duduk small { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.tiket-pindah { display: flex; align-items: center; gap: 6px; margin: 6px 12px 0; padding: 6px 10px; border-radius: 10px; background: #FEF3C7; color: #92400E; font-size: 13px; font-weight: 800; }
+.tiket-pindah .ikon { width: 16px; height: 16px; }
+/* ===== AKHIR BLOK: MEJA_LUNAS ===== */

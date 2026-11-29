@@ -135,9 +135,10 @@ function panggil(fn) {
       if (r.ok) { resolve(r.data); return; }
       const pesan = String(r.pesan || 'Terjadi kesalahan.');
       if (pesan.indexOf('SESI:') === 0) sesiHabis(pesan.replace('SESI:', '').trim());
-      const e = new Error(pesan.replace(/^(SESI|TUTUP|ALASAN|GANTI):\s*/, ''));
+      const e = new Error(pesan.replace(/^(SESI|TUTUP|ALASAN|GANTI|PIN):\s*/, ''));
       if (pesan.indexOf('GANTI:') === 0) e.ganti = true;
       if (pesan.indexOf('ALASAN:') === 0) e.alasan = true;
+      if (pesan.indexOf('PIN:') === 0) e.pin = true;
       e.server = true;
       if (pesan.indexOf('TUTUP:') === 0) { e.tutup = true; if (typeof segarkanStatusOps === 'function') setTimeout(segarkanStatusOps, 0); }
       reject(e);
@@ -190,6 +191,46 @@ setTimeout(cekVersiBaru, 8000);
 function alamatSitus() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
 
 function gagal(e) { toast(e && e.message ? e.message : String(e), 'error'); }
+
+// Persetujuan atasan: alasan (semua) + PIN Admin/Owner (bila yang login Kasir).
+// o.kirim(data) harus mengembalikan Promise; modal tetap terbuka bila gagal agar PIN/alasan bisa diperbaiki.
+let setujuAktif = null;
+function mintaPersetujuan(o) {
+  const atasan = adminKah();
+  $('sj-judul').textContent = o.judul;
+  $('sj-pesan').textContent = o.pesan || '';
+  $('sj-alasan').value = o.alasan || '';
+  $('sj-pin').value = '';
+  $('sj-pin-wrap').hidden = atasan;
+  $('sj-admin').hidden = !atasan;
+  $('sj-galat').hidden = true;
+  $('btn-sj-ya').textContent = o.ya || 'Setujui';
+  setujuAktif = o;
+  bukaModal('modal-setuju');
+  setTimeout(function () { $('sj-alasan').focus(); }, 80);
+}
+$('sj-pin').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); });
+$('form-setuju').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const o = setujuAktif;
+  if (!o) return;
+  const alasan = $('sj-alasan').value.trim();
+  if (alasan.length < 5) return tandaiSalah($('sj-alasan'), 'Tuliskan alasan (minimal 5 karakter).');
+  const pin = $('sj-pin').value.trim();
+  if (!adminKah() && !/^\d{6}$/.test(pin)) return tandaiSalah($('sj-pin'), 'Minta atasan mengetik PIN 6 angka.');
+  const btn = $('btn-sj-ya');
+  tombolMuat(btn, true);
+  $('sj-galat').hidden = true;
+  o.kirim({ alasan: alasan, pin: pin }).then(function () {
+    setujuAktif = null;
+    tutupModal('modal-setuju');
+  }).catch(function (er) {
+    $('sj-galat').textContent = er && er.message ? er.message : String(er);
+    $('sj-galat').hidden = false;
+    if (er && er.pin) { $('sj-pin').value = ''; $('sj-pin').focus(); }
+    else if (er && er.alasan) $('sj-alasan').focus();
+  }).finally(function () { tombolMuat(btn, false); });
+});
 
 function isiSelect(el, daftar, kosong, nilai) {
   el.innerHTML = (kosong !== null && kosong !== undefined ? '<option value="">' + esc(kosong) + '</option>' : '') +
@@ -1064,7 +1105,7 @@ HALAMAN.m2 = {
     $('m2-jumlah-aktif').textContent = n;
     const nilai = $('m2-meja').value;
     isiSelect($('m2-meja'), (S.master.meja || []).slice().sort(function (a, b) { return String(a.NomorMeja).localeCompare(String(b.NomorMeja), 'id', { numeric: true }); }).map(function (m) {
-      const st = m.GabungKeMejaID ? ' (gabung ' + namaMeja(m.GabungKeMejaID) + ')' : m.Status === 'Kosong' ? '' : ' · ' + ({ Terisi: 'terisi', MintaTagihan: 'minta tagihan', Reservasi: 'reservasi' }[m.Status] || '');
+      const st = m.GabungKeMejaID ? ' (gabung ' + namaMeja(m.GabungKeMejaID) + ')' : m.Status === 'Kosong' ? '' : mejaSudahBayar(m) ? ' · sudah bayar' : ' · ' + ({ Terisi: 'terisi', MintaTagihan: 'minta tagihan', Reservasi: 'reservasi' }[m.Status] || '');
       return { v: m.ID, t: 'Meja ' + m.NomorMeja + st };
     }), '— Pilih meja —', nilai);
     // Opsi khusus: makan di tempat tanpa memilih meja (meja penuh / langsung bayar di kasir)
@@ -1186,7 +1227,7 @@ HALAMAN.m2 = {
       return '<div class="item"><span class="item-teks"><span class="item-nama">' + esc(d.Qty + '× ' + d.NamaMenu) + '</span>' +
         (d.Varian || d.Catatan ? '<span class="item-sub">' + esc([d.Varian, d.Catatan].filter(Boolean).join(' · ')) + '</span>' : '') +
         '<span class="item-status">' + esc({ Baru: 'Di dapur: baru', Dibuat: 'Sedang dibuat', Siap: 'Siap diantar', Diantar: 'Sudah diantar' }[d.StatusDapur] || d.StatusDapur) + '</span></span>' +
-        '<span class="item-harga">' + esc(ribu(d.Subtotal)) + '</span>' + (admin ? tombolAksi('batal-item', d.ID, 'i-hapus', 'Batalkan item') : '') + '</div>';
+        '<span class="item-harga">' + esc(ribu(d.Subtotal)) + '</span>' + tombolAksi('batal-item', d.ID, 'i-hapus', admin ? 'Batalkan item' : 'Batalkan item (perlu PIN atasan)') + '</div>';
     }).join('');
     $('m2-item').innerHTML = K.draft.length ? K.draft.map(function (d, i) {
       return '<div class="item"><span class="item-teks"><span class="item-nama">' + esc(d.nama) + '</span>' +
@@ -1315,14 +1356,19 @@ $('m2-item').addEventListener('click', function (e) {
 $('m2-terkirim').addEventListener('click', function (e) {
   const b = e.target.closest('[data-aksi="batal-item"]');
   if (!b) return;
-  konfirmasi({ judul: 'Batalkan item ini?', pesan: 'Item yang sudah dikirim ke dapur akan dihapus dari pesanan.', ya: 'Batalkan item' }).then(function (ya) {
-    if (!ya) return;
-    panggil('batalItem', b.getAttribute('data-id')).then(function (L) {
-      gantiBaris2(S.pesananAktif, L);
-      HALAMAN.m2.muatPesanan(L);
-      HALAMAN.m2.renderPanel();
-      toast('Item dibatalkan.', 'sukses');
-    }).catch(gagal);
+  const d = K.terkirim.filter(function (x) { return x.ID === b.getAttribute('data-id'); })[0];
+  mintaPersetujuan({
+    judul: 'Batalkan item yang sudah ke dapur?',
+    pesan: (d ? d.Qty + '× ' + d.NamaMenu + ' (' + rp(d.Subtotal) + ')' : 'Item ini') + ' akan dihapus dari pesanan dan tiket dapurnya hilang.' + (adminKah() ? '' : ' Butuh PIN atasan.'),
+    ya: 'Batalkan item',
+    kirim: function (st) {
+      return panggil('batalItem', b.getAttribute('data-id'), st).then(function (L) {
+        gantiBaris2(S.pesananAktif, L);
+        HALAMAN.m2.muatPesanan(L);
+        HALAMAN.m2.renderPanel();
+        toast('Item dibatalkan dan tercatat di jejak audit.', 'sukses');
+      });
+    }
   });
 });
 $('m2-diskon').addEventListener('change', function () { HALAMAN.m2.renderPanel(); });
@@ -1339,6 +1385,24 @@ $('btn-m2-baru').addEventListener('click', function () {
   lanjut.then(function (ya) { if (!ya) return; HALAMAN.m2.baru(); HALAMAN.m2.renderMenu(); HALAMAN.m2.renderPanel(); });
 });
 $('btn-m2-batal').addEventListener('click', function () {
+  const selesaiBatal = function () {
+    S.pesananAktif = S.pesananAktif.filter(function (x) { return x.pesanan.ID !== K.pesananId; });
+    HALAMAN.m2.baru();
+    HALAMAN.m2.renderMenu();
+    HALAMAN.m2.renderPanel();
+    toast('Pesanan dibatalkan.', 'sukses');
+    return panggil('pantau').then(terapkanPantau);
+  };
+  // Pesanan yang sebagian sudah dikirim ke dapur → butuh persetujuan atasan
+  if (K.terkirim.length) {
+    mintaPersetujuan({
+      judul: 'Batalkan pesanan ini?',
+      pesan: 'Sebagian item sudah dikirim ke dapur. Pesanan akan dibatalkan dan meja dikosongkan.' + (adminKah() ? '' : ' Butuh PIN atasan.'),
+      ya: 'Batalkan pesanan',
+      kirim: function (st) { return panggil('batalPesanan', K.pesananId, st.alasan, st).then(selesaiBatal); }
+    });
+    return;
+  }
   konfirmasi({ judul: 'Batalkan pesanan ini?', pesan: 'Pesanan akan dibatalkan dan meja dikosongkan.', ya: 'Batalkan pesanan', input: { label: 'Alasan pembatalan', wajib: true } }).then(function (alasan) {
     if (!alasan) return;
     panggil('batalPesanan', K.pesananId, alasan).then(function () {
@@ -1512,6 +1576,11 @@ function infoAtur() {
   $('m3-atur-teks').innerHTML = m ? '<strong>Meja ' + esc(m.NomorMeja) + '</strong> dipilih · rotasi ' + posMeja(m).r + '°. Geser untuk pindah, putar, atau ubah bentuk.' :
     '<strong>Mode atur denah.</strong> Klik meja untuk memilih, geser ke posisinya, putar sesuai ruangan, lalu simpan.';
 }
+// Meja "Sudah bayar": tamu sudah lunas tapi masih duduk (status Terisi tanpa tagihan aktif)
+function mejaSudahBayar(m) {
+  if (!m || m.Status !== 'Terisi' || m.PesananAktifID || m.GabungKeMejaID) return false;
+  return !semuaPesanan().some(function (x) { return x.pesanan.MejaID === m.ID; });
+}
 HALAMAN.m3 = {
   tampil: function () { this.render(); },
   segarkan: function () { this.render(); },
@@ -1540,13 +1609,14 @@ HALAMAN.m3 = {
     const kelas = { Kosong: 'st-kosong', Terisi: 'st-terisi', MintaTagihan: 'st-tagihan', Reservasi: 'st-reservasi' };
     const kotak = function (m) {
       const L = self.pesananMeja(m);
-      let info = { Kosong: m.Kapasitas + ' kursi', Reservasi: m.CatatanReservasi, Terisi: 'Terisi', MintaTagihan: 'Minta tagihan' }[m.Status] || '';
+      const lunas = !L && mejaSudahBayar(m);
+      let info = lunas ? 'Sudah bayar' : { Kosong: m.Kapasitas + ' kursi', Reservasi: m.CatatanReservasi, Terisi: 'Terisi', MintaTagihan: 'Minta tagihan' }[m.Status] || '';
       if (L) info = (L.pesanan.JumlahTamu || 1) + ' tamu · ' + durasiPendek(L.pesanan.Dibuat) + '<br><b class="meja-rp">' + esc(rpRibu(L.pesanan.Total)) + '</b>';
       else info = esc(info);
       if (m.GabungKeMejaID) info = 'Gabung ' + esc(namaMeja(m.GabungKeMejaID));
       const pos = posMeja(m), u = ukuranMeja(m);
       u.rot = pos.r;
-      return '<button type="button" class="meja meja-' + u.b.toLowerCase() + ' ' + (kelas[m.Status] || 'st-kosong') + (MJ.dipilih === m.ID && !MJ.atur ? ' dipilih' : '') + (MJ.atur && MJ.terpilih === m.ID ? ' terpilih' : '') +
+      return '<button type="button" class="meja meja-' + u.b.toLowerCase() + ' ' + (lunas ? 'st-lunas' : kelas[m.Status] || 'st-kosong') + (MJ.dipilih === m.ID && !MJ.atur ? ' dipilih' : '') + (MJ.atur && MJ.terpilih === m.ID ? ' terpilih' : '') +
         '" data-meja="' + esc(m.ID) + '" style="' + gayaMeja(u, pos.x, pos.y) + '"' + (MJ.atur ? ' aria-label="Atur meja ' + esc(m.NomorMeja) + '"' : '') +
         '>' + isiMeja(u, '<span class="meja-no">' + esc(m.NomorMeja) + '</span><span class="meja-info">' + info + '</span>') + '</button>';
     };
@@ -1564,7 +1634,8 @@ HALAMAN.m3 = {
     $('m3-detail-isi').hidden = !m;
     if (!m) return;
     const L = this.pesananMeja(m);
-    const label = { Kosong: ['Kosong', 'badge-st-kosong'], Terisi: ['Terisi', 'badge-st-terisi'], MintaTagihan: ['Minta tagihan', 'badge-st-tagihan'], Reservasi: ['Reservasi', 'badge-st-reservasi'] }[m.Status] || [m.Status, 'badge-abu'];
+    const lunas = !L && mejaSudahBayar(m);
+    const label = lunas ? ['Sudah bayar', 'badge-st-lunas'] : { Kosong: ['Kosong', 'badge-st-kosong'], Terisi: ['Terisi', 'badge-st-terisi'], MintaTagihan: ['Minta tagihan', 'badge-st-tagihan'], Reservasi: ['Reservasi', 'badge-st-reservasi'] }[m.Status] || [m.Status, 'badge-abu'];
     $('m3-status').className = 'badge ' + label[1];
     $('m3-status').textContent = label[0];
     const area = S.peta.area[m.AreaID];
@@ -1579,15 +1650,17 @@ HALAMAN.m3 = {
     $('m3-item').innerHTML = L ? L.detail.map(function (d) { return barisDaftar(d.Qty + '× ' + d.NamaMenu, d.Varian || '', ribu(d.Subtotal)); }).join('') : '';
     $('m3-total').textContent = L ? rp(L.pesanan.Total) : rp(0);
     const adaPesanan = !!L;
-    $('btn-m3-pesan').textContent = adaPesanan ? 'Tambah pesanan' : 'Buka pesanan';
+    $('btn-m3-pesan').textContent = adaPesanan ? 'Tambah pesanan' : lunas ? 'Pesan lagi' : 'Buka pesanan';
+    $('m3-lunas-info').hidden = !lunas;
     $('btn-m3-bayar').hidden = !adaPesanan;
     $('btn-m3-tagihan').hidden = !adaPesanan || !!L.lokal;
     $('btn-m3-tagihan').textContent = m.Status === 'MintaTagihan' ? 'Batal minta tagihan' : 'Minta tagihan';
     $('btn-m3-cetak').hidden = !adaPesanan;
-    $('btn-m3-pindah').hidden = !adaPesanan || !!L.lokal || !!m.GabungKeMejaID;
+    $('btn-m3-pindah').hidden = !(lunas || (adaPesanan && !L.lokal && !m.GabungKeMejaID));
     $('btn-m3-gabung').hidden = !adaPesanan || !!L.lokal || !!m.GabungKeMejaID;
     $('btn-m3-reservasi').hidden = adaPesanan || m.Status !== 'Kosong';
     $('btn-m3-kosong').hidden = adaPesanan || m.Status === 'Kosong';
+    $('btn-m3-kosong').textContent = lunas ? 'Tamu pulang' : 'Kosongkan meja';
   },
   aksi: function (fn, args, pesan) {
     return panggil.apply(null, [fn].concat(args)).then(function () {
@@ -1699,11 +1772,14 @@ $('btn-m3-tagihan').addEventListener('click', function () {
 });
 $('btn-m3-cetak').addEventListener('click', function () { const L = HALAMAN.m3.pesananMeja(S.peta.meja[MJ.dipilih]); if (L) cetakStruk(L, true); });
 $('btn-m3-pindah').addEventListener('click', function () {
-  const L = HALAMAN.m3.pesananMeja(S.peta.meja[MJ.dipilih]);
+  const asal = S.peta.meja[MJ.dipilih];
+  const L = HALAMAN.m3.pesananMeja(asal);
   const kosong = (S.master.meja || []).filter(function (m) { return m.Status === 'Kosong'; }).map(function (m) { return { id: m.ID, label: 'Meja ' + m.NomorMeja + ' · ' + m.Kapasitas + ' kursi' }; });
-  pilihDialog({ judul: 'Pindah ke meja', info: 'Pilih meja kosong tujuan.', item: kosong, kosong: 'Tidak ada meja kosong.', ok: 'Pindahkan' }).then(function (v) {
+  pilihDialog({ judul: 'Pindah dari ' + namaMeja(asal.ID), info: L ? 'Pilih meja kosong tujuan. Tagihan & tiket dapur ikut pindah.' : 'Tamu sudah bayar. Pilih meja kosong tujuan.', item: kosong, kosong: 'Tidak ada meja kosong.', ok: 'Pindahkan' }).then(function (v) {
+    if (!v || !v[0]) return;
     MJ.dipilih = v[0];
-    HALAMAN.m3.aksi('pindahMeja', [L.pesanan.ID, v[0]], 'Pesanan dipindah ke ' + namaMeja(v[0]) + '.');
+    if (L) HALAMAN.m3.aksi('pindahMeja', [L.pesanan.ID, v[0]], 'Pesanan dipindah ke ' + namaMeja(v[0]) + '.');
+    else HALAMAN.m3.aksi('pindahMejaLunas', [asal.ID, v[0]], 'Tamu dipindah ke ' + namaMeja(v[0]) + '.');
   });
 });
 $('btn-m3-gabung').addEventListener('click', function () {
@@ -1753,9 +1829,10 @@ HALAMAN.m4 = {
     if (!d) return;
     $('m4-lunas').innerHTML = d.daftar.length ? d.daftar.map(function (x) {
       const tempat = x.Meja ? 'Meja ' + x.Meja : LABEL_TIPE[x.TipePesanan] || x.TipePesanan;
-      return '<button type="button" class="kartu-pilih kartu-lunas" data-lunas="' + esc(x.ID) + '"><span class="jam-kotak">' + esc(fmtJam(x.WaktuLunas) || '--') + '<span>' + esc(x.NoPesanan) + '</span></span>' +
+      const refund = x.Status === 'Refund';
+      return '<button type="button" class="kartu-pilih kartu-lunas' + (refund ? ' kartu-refund' : '') + '" data-lunas="' + esc(x.ID) + '"><span class="jam-kotak">' + esc(fmtJam(x.WaktuLunas) || '--') + '<span>' + esc(x.NoPesanan) + '</span></span>' +
         '<span class="baris-teks"><strong>' + esc(tempat) + (x.Nama ? ' · ' + esc(x.Nama) : '') + '</strong><span class="baris-sub">' + esc(x.Item + ' item · ' + x.Metode.map(function (m) { return LABEL_METODE[m] || m; }).join(' + ')) + '</span></span>' +
-        '<span class="baris-nilai">' + esc(rp(x.Total)) + '<small class="lunas-cetak"><svg class="ikon"><use href="#i-cetak"/></svg>Struk</small></span></button>';
+        '<span class="baris-nilai">' + esc(rp(x.Total)) + (refund ? '<small class="badge badge-merah">Refund</small>' : '<small class="lunas-cetak"><svg class="ikon"><use href="#i-cetak"/></svg>Struk</small>') + '</span></button>';
     }).join('') : '<p class="kosong">Belum ada transaksi lunas hari ini.</p>';
   },
   bukaStrukLama: function (id) {
@@ -1771,6 +1848,9 @@ HALAMAN.m4 = {
       const plg = L.pesanan.PelangganID ? S.peta.pelanggan[L.pesanan.PelangganID] : null;
       $('link-struk-wa').href = 'https://wa.me/' + (plg && plg.NoHP ? nomorWA(plg.NoHP) : '') + '?text=' + encodeURIComponent(teks);
       $('btn-struk-selesai').textContent = 'Tutup';
+      const sudahRefund = L.pesanan.Status === 'Refund';
+      $('btn-struk-refund').hidden = sudahRefund || L.pesanan.Status !== 'Lunas';
+      if (sudahRefund) $('struk-ringkas').innerHTML = '<span>Sudah di-refund</span><strong class="teks-merah">' + esc(rp(L.pesanan.Total)) + '</strong>';
       bukaModal('modal-struk');
     }).catch(gagal);
   },
@@ -1801,6 +1881,8 @@ HALAMAN.m4 = {
     B.L = L;
     B.mode = 'Penuh';
     B.metode = 'Tunai';
+    $('m4-duduk-wrap').hidden = !L.pesanan.MejaID;
+    $('m4-duduk').checked = S.pengaturan.KosongkanMejaOtomatis !== 'Ya';
     $('m4-nama-bagian').value = '';
     $('m4-orang').value = 2;
     this.render();
@@ -1882,6 +1964,7 @@ HALAMAN.m4 = {
     const self = this, L = B.L, p = L.pesanan, btn = $('btn-m4-bayar');
     if (!cafeSiapTransaksi()) return;
     const data = { kodeOp: uuid(), pesananId: L.lokal ? '' : p.ID, mode: B.mode, metode: B.metode };
+    if (p.MejaID) data.tetapDuduk = $('m4-duduk').checked;
     if (L.lokal) data.pesananKode = p.KodeUnik;
     if (B.mode === 'Rata') { data.jumlahOrang = num($('m4-orang').value); data.ke = num($('m4-ke').value); if (!data.ke) { toast('Semua bagian sudah dibayar.', 'error'); return; } }
     if (B.mode === 'PerItem') {
@@ -1920,7 +2003,10 @@ HALAMAN.m4 = {
         S.pesananAktif = S.pesananAktif.filter(function (x) { return x.pesanan.ID !== p.ID; });
         S.pesananLokal = S.pesananLokal.filter(function (x) { return x.pesanan.ID !== p.ID; });
         simpanPesananLokal();
-        if (p.MejaID && S.peta.meja[p.MejaID] && S.pengaturan.KosongkanMejaOtomatis === 'Ya') { S.peta.meja[p.MejaID].Status = 'Kosong'; S.peta.meja[p.MejaID].PesananAktifID = ''; }
+        if (p.MejaID && S.peta.meja[p.MejaID]) {
+          S.peta.meja[p.MejaID].Status = data.tetapDuduk ? 'Terisi' : 'Kosong';
+          S.peta.meja[p.MejaID].PesananAktifID = '';
+        }
         S.dashboard = null;
         simpanCache();
         $('m4-diterima').value = '';
@@ -1943,6 +2029,7 @@ HALAMAN.m4 = {
     B.lunas = null;
     $('struk-judul').textContent = 'Pembayaran berhasil';
     $('btn-struk-selesai').textContent = 'Selesai';
+    $('btn-struk-refund').hidden = true;
     const tunai = H.pembayaranBaru && H.pembayaranBaru.Metode === 'Tunai';
     $('struk-ringkas').innerHTML = '<span>' + (tunai ? 'Kembalian' : 'Lunas · ' + esc(LABEL_METODE[H.pembayaranBaru.Metode] || '')) + '</span><strong>' + esc(tunai ? rp(kembalian) : rp(H.pesanan.Total)) + '</strong>';
     const teks = buatStruk(H);
@@ -1970,6 +2057,32 @@ $('m4-tab').addEventListener('click', function (e) {
   B.tab = b.getAttribute('data-tab');
   HALAMAN.m4.aturTab();
   if (B.tab === 'lunas') HALAMAN.m4.muatLunas(!!B.lunas);
+});
+// Refund pesanan lunas (dari tab Lunas hari ini) dengan persetujuan atasan
+$('btn-struk-refund').addEventListener('click', function () {
+  const L = B.struk;
+  if (!L) return;
+  const p = L.pesanan;
+  const metode = {};
+  (L.pembayaran || []).forEach(function (b) { if (num(b.Jumlah) > 0) metode[b.Metode] = num(metode[b.Metode]) + num(b.Jumlah); });
+  const rincian = Object.keys(metode).map(function (m) { return (LABEL_METODE[m] || m) + ' ' + rp(metode[m]); }).join(', ');
+  mintaPersetujuan({
+    judul: 'Refund ' + p.NoPesanan + '?',
+    pesan: 'Kembalikan ' + rp(p.Total) + ' ke pelanggan (' + rincian + '). ' + (metode.Kasbon ? 'Kasbon pesanan ini dibatalkan. ' : '') +
+      'Stok bahan dikembalikan dan transaksi keluar dari omzet.' + (adminKah() ? '' : ' Butuh PIN atasan.'),
+    ya: 'Refund ' + rp(p.Total),
+    kirim: function (st) {
+      return panggil('refundPesanan', p.ID, st).then(function (h) {
+        tutupModal('modal-struk');
+        toast('Refund ' + h.NoPesanan + ' ' + rp(h.total) + ' berhasil' + (h.tunai ? ': serahkan uang tunai ' + rp(h.tunai) + ' ke pelanggan' : '') + '.', 'sukses');
+        if (h.tunai) bukaLaciUang();
+        B.lunas = null; S.dashboard = null; LP.data = null;
+        HALAMAN.m4.muatLunas();
+        muatKas();
+        panggilLatar('pantau').then(terapkanPantau).catch(function () { /* nanti */ });
+      });
+    }
+  });
 });
 $('m4-lunas').addEventListener('click', function (e) { const b = e.target.closest('[data-lunas]'); if (b) HALAMAN.m4.bukaStrukLama(b.getAttribute('data-lunas')); });
 
@@ -2512,6 +2625,7 @@ HALAMAN.m5 = {
       const timer = '<span class="timer ' + kelasTimer(t.waktu) + '" data-timer="' + esc(t.waktu) + '">' + teksTimer(t.waktu) + '</span>';
       const sumber = dariQR(t) ? '<span class="tiket-sumber sumber-qr">Pesanan meja (QR)</span>' : '<span class="tiket-sumber sumber-kasir">Kasir' + (t.kasir ? ' · ' + esc(t.kasir) : '') + '</span>';
       return '<article class="tiket tiket-st-' + t.status.toLowerCase() + (dariQR(t) ? ' tiket-qr' : ' tiket-kasir') + ((D.belumDisentuh || {})[t.kunci] ? ' tiket-berdering' : '') + '"><div class="tiket-kepala"><span class="tiket-tempat"><strong>' + esc(tempat) + '</strong><small>' + esc(sub) + '</small></span>' + timer + '</div>' +
+        (t.pindahDari ? '<p class="tiket-pindah"><svg class="ikon"><use href="#i-pindah"/></svg>Pindah dari Meja ' + esc(t.pindahDari) + '</p>' : '') +
         sumber + (t.status === 'Dibuat' ? '<p class="tiket-proses"><i></i>Sedang diproses</p>' : '') +
         '<ul class="tiket-daftar">' + t.item.map(function (i) {
           return '<li><b>' + esc(i.Qty) + '×</b><span class="item-teks"><span class="item-nama">' + esc(i.NamaMenu) + '</span>' +
@@ -2725,7 +2839,7 @@ HALAMAN.m6 = {
     const po = x.preOrder, b = this.badge(x);
     $('m6-no').textContent = po.NoPO + ' · ' + x.pesanan.NoPesanan + ' · dipesan ' + fmtTanggal(po.Dibuat);
     $('m6-judul').textContent = x.pelanggan + (po.Acara ? ' · ' + po.Acara : '');
-    $('m6-jadwal').textContent = (po.CaraAmbil === 'Antar' ? 'Diantar ke ' + po.AlamatAntar : 'Ambil di toko') + ' · ' + fmtTanggal(po.JadwalAmbil, true) + ' pukul ' + fmtJam(po.JadwalAmbil) + (x.noHP ? ' · ' + x.noHP : '');
+    $('m6-jadwal').textContent = (po.CaraAmbil === 'Antar' ? 'Diantar ke ' + po.AlamatAntar : 'Ambil di Cafe') + ' · ' + fmtTanggal(po.JadwalAmbil, true) + ' pukul ' + fmtJam(po.JadwalAmbil) + (x.noHP ? ' · ' + x.noHP : '');
     $('m6-status').className = 'badge ' + b[1];
     $('m6-status').textContent = b[0];
     const urut = ['Dipesan', 'DPDiterima', 'Disiapkan', 'Selesai'];
@@ -3514,7 +3628,7 @@ HALAMAN.m11 = {
     $('m11-total').textContent = rp(d.penjualan);
     const perKat = d.penjualanPerKategori || {};
     $('m11-jml-kategori').textContent = ribu(d.produkTerjual || 0) + ' porsi terjual · pajak terkumpul ' + rp(d.pajak);
-    $('m11-jml-transaksi').textContent = ribu(d.transaksi) + ' transaksi · rata-rata ' + rp(d.rataNota) + ' / nota';
+    $('m11-jml-transaksi').textContent = ribu(d.transaksi) + ' transaksi · rata-rata ' + rp(d.rataNota) + ' / nota' + (d.refund && d.refund.jumlah ? ' · ' + d.refund.jumlah + ' refund (' + rp(d.refund.nilai) + ')' : '');
     daftarMeter($('m11-per-kategori'), perKat, function (k) { return String(k).replace(' [CONTOH]', ''); });
     // Tiga angka inti setelah total penjualan: laba kotor → pengeluaran → laba bersih
     const kartu = [
@@ -3802,7 +3916,8 @@ HALAMAN.m13 = {
   renderPengguna: function () {
     this.renderIzin();
     $('tbody-pengguna').innerHTML = AT.pengguna.map(function (u) {
-      return '<tr>' + td('Username', '<strong>' + esc(u.Username) + '</strong>') + td('Nama lengkap', esc(u.NamaLengkap)) + td('Role', '<span class="badge ' + (u.Role === 'Admin' ? 'badge-aksen' : 'badge-abu') + '">' + esc(u.Role) + '</span>') +
+      return '<tr>' + td('Username', '<strong>' + esc(u.Username) + '</strong>') + td('Nama lengkap', esc(u.NamaLengkap)) + td('Role', '<span class="badge ' + (u.Role === 'Admin' ? 'badge-aksen' : 'badge-abu') + '">' + esc(u.Role) + '</span>' +
+        ((u.Role === 'Admin' || u.Role === 'Owner') ? (u.AdaPIN ? ' <span class="badge badge-hijau" title="PIN persetujuan sudah diatur">PIN</span>' : ' <span class="badge badge-kuning" title="Atur PIN agar bisa menyetujui pembatalan & refund">Belum ada PIN</span>') : '')) +
         td('Status', '<span class="badge ' + (u.Status === 'Aktif' ? 'badge-hijau' : 'badge-abu') + '">' + esc(u.Status) + '</span>') +
         td('', '<span class="aksi-baris">' + tombolAksi('ubah-pengguna', u.ID, 'i-edit', 'Ubah pengguna') + (u.ID === S.pengguna.id ? '' : tombolAksi('hapus-pengguna', u.ID, 'i-hapus', 'Hapus pengguna')) + '</span>') + '</tr>';
     }).join('');
@@ -3985,8 +4100,21 @@ function bukaPengguna(u) {
   $('pg-role').value = u ? u.Role : 'Kasir';
   $('pg-status').value = u ? u.Status : 'Aktif';
   $('pg-pass-hint').textContent = (u ? 'Kosongkan jika tidak ingin mengganti password. ' : '') + 'Minimal 8 karakter, huruf & angka. Password ini sementara: pemilik akun wajib menggantinya saat login.';
+  $('pg-pin').value = '';
+  $('pg-pin-hapus').checked = false;
+  $('pg-pin-wrap').setAttribute('data-ada', u && u.AdaPIN ? 'ya' : '');
+  aturPinPengguna();
   bukaModal('modal-pengguna');
 }
+function aturPinPengguna() {
+  const atasan = $('pg-role').value === 'Admin' || $('pg-role').value === 'Owner';
+  const ada = $('pg-pin-wrap').getAttribute('data-ada') === 'ya';
+  $('pg-pin-wrap').hidden = !atasan;
+  $('pg-pin-hapus-wrap').hidden = !ada;
+  $('pg-pin-hint').textContent = (ada ? 'PIN sudah diatur — kosongkan bila tidak ingin mengganti. ' : 'Belum ada PIN. ') + 'Dipakai menyetujui pembatalan item/pesanan yang sudah ke dapur dan refund oleh Kasir.';
+}
+$('pg-role').addEventListener('change', aturPinPengguna);
+$('pg-pin').addEventListener('input', function () { this.value = this.value.replace(/\D/g, '').slice(0, 6); });
 $('form-pengguna').addEventListener('submit', function (e) {
   e.preventDefault();
   const un = $('pg-username').value.trim().toLowerCase();
@@ -3995,8 +4123,11 @@ $('form-pengguna').addEventListener('submit', function (e) {
   const pw = $('pg-password').value;
   if (!$('pg-id').value && !pw) return tandaiSalah($('pg-password'), 'Password wajib diisi untuk pengguna baru.');
   if (pw && syaratPassword(pw)) return tandaiSalah($('pg-password'), syaratPassword(pw));
+  const pin = $('pg-pin-wrap').hidden ? '' : $('pg-pin').value.trim();
+  if (pin && !/^\d{6}$/.test(pin)) return tandaiSalah($('pg-pin'), 'PIN harus 6 angka.');
   tombolMuat($('btn-pg-simpan'), true);
-  panggil('simpanPengguna', { ID: $('pg-id').value, Username: un, NamaLengkap: $('pg-nama').value.trim(), Role: $('pg-role').value, Status: $('pg-status').value, Password: pw }).then(function (u) {
+  panggil('simpanPengguna', { ID: $('pg-id').value, Username: un, NamaLengkap: $('pg-nama').value.trim(), Role: $('pg-role').value, Status: $('pg-status').value, Password: pw,
+    PIN: pin, HapusPIN: !$('pg-pin-wrap').hidden && $('pg-pin-hapus').checked && !pin }).then(function (u) {
     gantiBaris(AT.pengguna, u); tutupModal('modal-pengguna'); HALAMAN.m13.render(); toast('Pengguna disimpan.', 'sukses');
   }).catch(gagal).finally(function () { tombolMuat($('btn-pg-simpan'), false); });
 });
