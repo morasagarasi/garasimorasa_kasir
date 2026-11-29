@@ -150,6 +150,33 @@ function panggil(fn) {
 // Ditangani terpusat (bukan atribut onerror) agar aman dengan Content Security Policy.
 document.addEventListener('error', function (e) { const t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('data-hilang-gagal')) t.remove(); }, true);
 
+// ---------- Pemberitahuan versi baru ----------
+// Tab yang dibiarkan terbuka lama bisa masih memakai file lama. Saat aplikasi dibuka lagi (atau tiap 30 menit),
+// halaman dicek ulang ke server; bila versinya berbeda, muncul tawaran "Muat ulang".
+const VERSI_APP = (function () {
+  const s = document.currentScript, m = s && s.src ? s.src.match(/[?&]v=([^&#]+)/) : null;
+  return m ? decodeURIComponent(m[1]) : '';
+})();
+function cekVersiBaru() {
+  if (!VERSI_APP || !navigator.onLine || !/^https?:$/.test(location.protocol) || $('banner-versi')) return;
+  fetch(location.pathname + '?cekversi=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (h) {
+    const m = h.match(/js\/app\.js\?v=([^"'&]+)/);
+    if (m && m[1] !== VERSI_APP) tampilVersiBaru(m[1]);
+  }).catch(function () { /* coba lagi nanti */ });
+}
+function tampilVersiBaru(v) {
+  const el = document.createElement('div');
+  el.id = 'banner-versi';
+  el.className = 'banner-versi';
+  el.setAttribute('role', 'status');
+  el.innerHTML = '<span>Versi baru aplikasi tersedia (' + esc(v) + ').</span><button type="button" class="tombol tombol-kecil">Muat ulang</button>';
+  el.querySelector('button').addEventListener('click', function () { location.reload(); });
+  document.body.appendChild(el);
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') cekVersiBaru(); });
+setInterval(cekVersiBaru, 30 * 60 * 1000);
+setTimeout(cekVersiBaru, 8000);
+
 // Alamat situs ini tanpa ?menu=… (dipakai untuk QR bila Link aplikasi belum diisi)
 function alamatSitus() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
 
@@ -4156,7 +4183,6 @@ const Publik = {
       document.title = 'Menu · ' + d.toko.nama;
       $('pub-alamat').textContent = d.toko.alamat || '';
       $('pub-meja').textContent = d.meja ? 'Meja ' + d.meja.nomor + (d.meja.area ? ' · ' + d.meja.area : '') : 'Stasiun Bar';
-      $('pub-catatan-pajak').textContent = d.tampilkanHarga ? 'Harga ' + (d.pajak.termasuk ? 'sudah' : 'belum') + ' termasuk pajak ' + d.pajak.jenis + ' ' + d.pajak.tarif + '%. Menu yang sedang habis tidak ditampilkan.' : 'Menu yang sedang habis tidak ditampilkan.';
       PB.keranjang = PB.keranjang.filter(function (k) { return PB.peta.menu[k.menuId]; });
       Publik.render();
       const terakhir = simpanLokal.ambil('gm_pesanan_' + kode, null);
