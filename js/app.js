@@ -95,15 +95,23 @@ function tombolMuat(btn, aktif) {
 // ---------- Komunikasi ke backend (Google Apps Script REST API) ----------
 // POST text/plain berisi {fn, args} → tidak memicu CORS preflight. Balasan: {ok, data} atau {ok:false, pesan}.
 const GAS_URL = String((window.GM_CONFIG && window.GM_CONFIG.GAS_URL) || '').trim();
+// Pemanggilan latar (pantau berkala, tiket dapur otomatis, status pesanan pelanggan) tidak menampilkan
+// garis muat oranye di atas layar, supaya halaman tidak terlihat "loading terus".
+let panggilanLatar = false;
+function panggilLatar() {
+  panggilanLatar = true;
+  try { return panggil.apply(null, arguments); } finally { panggilanLatar = false; }
+}
 function panggil(fn) {
   const args = Array.prototype.slice.call(arguments, 1);
+  const pakaiBar = !panggilanLatar;
   return new Promise(function (resolve, reject) {
     if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(GAS_URL)) {
       reject(new Error('Alamat server (GAS_URL) belum diisi dengan benar di js/config.js.'));
       return;
     }
     const argumen = PUBLIK_FN.indexOf(fn) > -1 ? args : [S.token].concat(args);
-    muat(true);
+    if (pakaiBar) muat(true);
     const kendali = window.AbortController ? new AbortController() : null;
     const batasWaktu = setTimeout(function () { if (kendali) kendali.abort(); }, 90000);
     fetch(GAS_URL, {
@@ -121,7 +129,7 @@ function panggil(fn) {
       });
     }).then(function (r) {
       clearTimeout(batasWaktu);
-      muat(false);
+      if (pakaiBar) muat(false);
       setOnline(true);
       if (!r) { reject(new Error('Tidak ada jawaban dari server.')); return; }
       if (r.ok) { resolve(r.data); return; }
@@ -134,7 +142,7 @@ function panggil(fn) {
       reject(e);
     }).catch(function (err) {
       clearTimeout(batasWaktu);
-      muat(false);
+      if (pakaiBar) muat(false);
       if (err && err.server) { reject(err); return; }
       // fetch gagal total (tanpa jawaban) = jaringan putus / server tak terjangkau → data boleh diantre offline
       const jaringan = !navigator.onLine || (err && (err.name === 'TypeError' || err.name === 'AbortError'));
@@ -648,7 +656,7 @@ setInterval(function () {
   tik++;
   if (S.menu === 'm5') HALAMAN.m5.muat(true);
   if (S.pengguna && S.pengguna.role !== 'Dapur') {
-    panggil('pantau').then(terapkanPantau).catch(function () { /* dicoba lagi pada putaran berikutnya */ });
+    panggilLatar('pantau').then(terapkanPantau).catch(function () { /* dicoba lagi pada putaran berikutnya */ });
   }
   if (Antrean.daftar().length) Antrean.kirim();
 }, 15000);
@@ -1863,7 +1871,7 @@ HALAMAN.m4 = {
         self.set(H);
         toast('Pembayaran ' + rp(jumlahIni) + ' diterima. Sisa ' + rp(H.sisa) + '.', 'sukses');
       }
-      if (navigator.onLine) panggil('pantau').then(terapkanPantau).catch(function () { /* diperbarui otomatis nanti */ });
+      if (navigator.onLine) panggilLatar('pantau').then(terapkanPantau).catch(function () { /* diperbarui otomatis nanti */ });
     }).catch(gagal).finally(function () { tombolMuat(btn, false); });
   },
   tampilStruk: function (H, kembalian) {
@@ -2090,7 +2098,7 @@ HALAMAN.m5 = {
   muat: function (diam) {
     const self = this;
     if (!diam && !D.tiket.length) ['m5-baru', 'm5-siap'].forEach(function (id) { $(id).innerHTML = kerangka('tiket', 2); });
-    return panggil('tiketDapur', D.stasiun).then(function (d) {
+    return (diam ? panggilLatar : panggil)('tiketDapur', D.stasiun).then(function (d) {
       if (d.waktuServer) S.selisih = keDate(d.waktuServer) - Date.now();
       D.tiket = d.tiket;
       if (d.ringkas) perbaruiBadgeTiket(d.ringkas);
@@ -4288,7 +4296,7 @@ const Publik = {
   },
   muatStatus: function (diam) {
     if (!diam) $('pub-status-judul').textContent = 'Memuat…';
-    panggil('statusPesananPublik', PB.kode, PB.status).then(function (s) {
+    (diam ? panggilLatar : panggil)('statusPesananPublik', PB.kode, PB.status).then(function (s) {
       const judul = { Menunggu: 'Menunggu konfirmasi kasir', Diterima: 'Diterima kasir', Dibuat: 'Sedang dibuat', Siap: 'Siap diantar', Diantar: 'Sudah diantar', Selesai: 'Pesanan selesai', Ditolak: 'Pesanan ditolak kasir' }[s.tahap];
       $('pub-status-no').textContent = s.noPesanan;
       $('pub-status-judul').textContent = judul;
