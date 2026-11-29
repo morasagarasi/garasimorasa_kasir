@@ -1386,4 +1386,10 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 .cari-gelap:focus-within { background: rgba(255, 255, 255, .12); border-color: var(--accent); box-shadow: 0 0 0 4px rgba(245, 124, 31, .22); color: #fff; }
 .cari-gelap .input-polos::-webkit-search-cancel-button { filter: invert(1) opacity(.7); cursor: pointer; }
 @media (min-width: 768px) { .cari-gelap { height: 54px; min-height: 54px; } }
+/* Kotak cari publik: tetap selebar konten, tinggi lebih ramping agar proporsional */
+.cari-gelap { height: 44px; min-height: 44px; padding: 0 16px; gap: 10px; border-radius: 14px; }
+.cari-gelap .ikon { width: 18px; height: 18px; }
+.cari-gelap .input-polos { font-size: 15px; }
+.cari-gelap:focus-within { box-shadow: 0 0 0 2px rgba(245, 124, 31, .18); }
+@media (min-width: 768px) { .cari-gelap { height: 46px; min-height: 46px; } }
 /* ===== AKHIR BLOK: FRESH_2026 ===== */

@@ -1991,16 +1991,21 @@ function siapkanAudio() {
   return D.pemutar;
 }
 // Browser hanya mengizinkan suara setelah layar disentuh sekali: "buka kunci" audio pada sentuhan pertama
+// Suara dering hanya untuk perangkat staf yang sudah masuk; halaman menu QR pelanggan tidak pernah berbunyi
+function suaraBoleh() {
+  return !(typeof PB !== 'undefined' && PB.kode) && !!S.pengguna;
+}
 function bukaKunciAudio() {
-  if (D.audioTerbuka) return;
+  if (D.audioTerbuka || !suaraBoleh()) return;
   const a = siapkanAudio();
-  a.muted = true;
+  a.muted = true; a.volume = 0;
   const p = a.play();
-  const selesai = function () { a.pause(); a.currentTime = 0; a.muted = false; D.audioTerbuka = true; };
+  const selesai = function () { a.pause(); a.currentTime = 0; a.muted = false; a.volume = 1; D.audioTerbuka = true; };
   if (p && p.then) p.then(selesai).catch(function () { a.muted = false; }); else selesai();
 }
 ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, bukaKunciAudio, { passive: true }); });
 function bunyiOscillator() {
+  if (!suaraBoleh()) return;
   try {
     const A = window.AudioContext || window.webkitAudioContext;
     const ctx = D.audio || (D.audio = new A());
@@ -2022,11 +2027,12 @@ function bunyiOscillator() {
   } catch (e) { /* perangkat tanpa audio */ }
 }
 function getarDering() {
+  if (!suaraBoleh()) return;
   try { if (navigator.vibrate) navigator.vibrate([420, 130, 420, 1030, 420, 130, 420, 1030, 420, 130, 420]); } catch (e) { /* tidak didukung */ }
 }
 // ulang = true → dering diulang terus sampai tiket disentuh (maks. 3 menit); false → bunyi sekali (contoh suara)
 function bunyiTiket(ulang) {
-  if (!D.suara) return;
+  if (!D.suara || !suaraBoleh()) return;
   hentikanDering();
   getarDering();
   try {
@@ -2253,7 +2259,7 @@ function renderNotifSiap() {
   }).join('');
 }
 function deringSiapMulai() {
-  if (!D.suara) return;
+  if (!D.suara || !suaraBoleh()) return;
   if (DS.berdering) { getarDering(); return; }   // sudah berdering: cukup getar lagi
   deringSiapStop(true);
   DS.berdering = true;
