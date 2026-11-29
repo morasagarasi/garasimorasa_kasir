@@ -630,12 +630,13 @@ function bangunNavigasi() {
     const isi = k.menu.filter(boleh).map(function (id) {
       const m = MENU.filter(function (x) { return x.id === id; })[0];
       return '<button type="button" class="menu-hp-item" data-menu="' + m.id + '"><span class="menu-hp-ikon ikon-3d ikon-' + m.id + '"><svg class="ikon"><use href="#' + m.ikon + '"/></svg>' +
-        (m.id === 'm5' ? '<span class="tab-angka" data-tiket-angka hidden></span>' : '') + '</span><span class="menu-hp-label">' + esc(LABEL_HP[m.id] || m.judul) + '</span></button>';
+        (m.id === 'm5' ? '<span class="tab-angka" data-tiket-angka hidden></span>' : '') + (m.id === 'm9' ? '<span class="tab-angka tab-angka-kuning" data-stok-angka hidden></span>' : '') + '</span><span class="menu-hp-label">' + esc(LABEL_HP[m.id] || m.judul) + '</span></button>';
     }).join('');
     return isi ? '<p class="menu-hp-kelompok">' + k.judul + '</p><div class="menu-hp-grid">' + isi + '</div>' : '';
   }).join('');
   $$('#tabbar [data-menu="m5"]').forEach(function (b) { b.insertAdjacentHTML('beforeend', '<span class="tab-angka" data-tiket-angka hidden></span>'); });
   if (S.tiketRingkas) perbaruiBadgeTiket(S.tiketRingkas);
+  perbaruiStokMenipis(true);
   $('user-nama').textContent = S.pengguna.nama;
   $('user-role').textContent = S.pengguna.role;
   $('user-inisial').textContent = inisial(S.pengguna.nama);
@@ -694,6 +695,63 @@ function perbaruiNotifQR(n, awal) {
 }
 $('btn-notif-qr').addEventListener('click', function () { buka('m12'); });
 
+// ---------- Peringatan stok menipis (Dashboard, Kasir, menu Stok) ----------
+function hitungMenipisLokal() {
+  return (S.master.bahan || []).filter(function (b) { return num(b.StokMinimum) > 0 ? num(b.Stok) <= num(b.StokMinimum) : num(b.Stok) <= 0; })
+    .map(function (b) { return { ID: b.ID, NamaBahan: b.NamaBahan, Stok: num(b.Stok), StokMinimum: num(b.StokMinimum), Satuan: b.Satuan, Habis: num(b.Stok) <= 0 }; })
+    .sort(function (a, b) { return (b.Habis - a.Habis) || (a.Stok / Math.max(a.StokMinimum, 1e-9)) - (b.Stok / Math.max(b.StokMinimum, 1e-9)); });
+}
+function teksStok(x) { return x.Habis ? 'habis' : num(x.Stok).toLocaleString('id-ID') + '/' + num(x.StokMinimum).toLocaleString('id-ID') + ' ' + x.Satuan; }
+function perbaruiStokMenipis(awal, daftarBaru) {
+  if (daftarBaru) {
+    const lama = (S.stokMenipis || []).map(function (x) { return x.ID; });
+    const baru = daftarBaru.filter(function (x) { return lama.indexOf(x.ID) < 0; });
+    S.stokMenipis = daftarBaru;
+    // Bahan yang baru saja menipis/habis → pemberitahuan sekali
+    if (!awal && S.stokSiap && baru.length && S.pengguna && S.pengguna.role !== 'Dapur') {
+      toast((baru.length === 1 ? 'Stok ' + baru[0].NamaBahan + ' ' + (baru[0].Habis ? 'habis' : 'menipis (' + teksStok(baru[0]) + ')') : baru.length + ' bahan mulai menipis: ' + baru.map(function (x) { return x.NamaBahan; }).join(', ')) + '.', 'info');
+    }
+    S.stokSiap = true;
+  }
+  const d = S.stokMenipis || [];
+  const n = d.length, habis = d.filter(function (x) { return x.Habis; }).length;
+  const bisaStok = boleh('m9');
+  $('nav-stok-jumlah').hidden = !n || !bisaStok;
+  $('nav-stok-jumlah').textContent = n;
+  $$('[data-stok-angka]').forEach(function (el) { el.textContent = n > 99 ? '99+' : n; el.hidden = !n; });
+  const nama = function (maks) {
+    return d.slice(0, maks).map(function (x) { return '<b>' + esc(x.NamaBahan) + '</b> <span>' + esc(teksStok(x)) + '</span>'; }).join(' · ') + (n > maks ? ' · +' + (n - maks) + ' lainnya' : '');
+  };
+  // Dashboard
+  const dash = $('m1-stok');
+  dash.hidden = !n;
+  if (n) {
+    dash.className = 'peringatan-stok' + (habis ? ' peringatan-habis' : '');
+    dash.innerHTML = '<span class="ps-ikon"><svg class="ikon"><use href="#i-awas"/></svg></span><div class="ps-teks"><strong>' +
+      esc(habis ? habis + ' bahan habis' + (n > habis ? ', ' + (n - habis) + ' menipis' : '') : n + ' bahan menipis') + '</strong><p>' + nama(5) + '</p></div>' +
+      (bisaStok ? '<button type="button" class="tombol tombol-garis tombol-kecil" data-buka-stok>Lihat stok</button>' : '');
+  }
+  // Kasir: strip ringkas, bisa ditutup sampai daftar berubah
+  const kunci = d.map(function (x) { return x.ID + (x.Habis ? 'h' : ''); }).join(',');
+  const ditutup = sesiLokal.ambil('gm_stok_tutup') === kunci;
+  const strip = $('m2-stok');
+  strip.hidden = !n || ditutup;
+  if (n && !ditutup) {
+    strip.className = 'strip-stok' + (habis ? ' strip-habis' : '');
+    strip.innerHTML = '<svg class="ikon"><use href="#i-awas"/></svg><span class="ss-teks">' + (habis ? 'Habis/menipis: ' : 'Stok menipis: ') + nama(3) + '</span>' +
+      (bisaStok ? '<button type="button" class="ss-lihat" data-buka-stok>Lihat</button>' : '') +
+      '<button type="button" class="ss-tutup" aria-label="Sembunyikan peringatan stok" data-stok-tutup="' + esc(kunci) + '"><svg class="ikon"><use href="#i-tutup"/></svg></button>';
+  }
+}
+document.addEventListener('click', function (e) {
+  if (e.target.closest('[data-buka-stok]')) { buka('m9'); return; }
+  const t = e.target.closest('[data-stok-tutup]');
+  if (!t) return;
+  sesiLokal.taruh('gm_stok_tutup', t.getAttribute('data-stok-tutup'));
+  $('m2-stok').hidden = true;
+});
+
+
 let tik = 0;
 setInterval(function () {
   if (!S.token || document.hidden || S.offline || !navigator.onLine) return;
@@ -717,6 +775,7 @@ function terapkanPantau(d) {
   perbaruiNotifQR(d.qrMenunggu);
   if (d.operasional) terapkanOps(d.operasional);
   if (d.tiketRingkas) perbaruiBadgeTiket(d.tiketRingkas);
+  if (d.stokMenipis) perbaruiStokMenipis(false, d.stokMenipis);
   HALAMAN.m2.perbaruiInfo();
   if (S.menu === 'm3' && !MJ.atur) HALAMAN.m3.render();
   if (S.menu === 'm4' && $('m4-bayar').hidden) HALAMAN.m4.renderDaftar();
@@ -743,6 +802,8 @@ function terapkanAwal(d) {
   if (d.qrMenunggu !== undefined) perbaruiNotifQR(d.qrMenunggu, true);
   if (d.operasional) terapkanOps(d.operasional);
   if (d.tiketRingkas) perbaruiBadgeTiket(d.tiketRingkas);
+  if (d.stokMenipis) { S.stokMenipis = d.stokMenipis; S.stokSiap = true; }
+  if (S.pengguna && $('halaman-app') && !$('halaman-app').hidden) perbaruiStokMenipis(true);
 }
 
 function mulaiApp(d) {
@@ -1816,24 +1877,40 @@ HALAMAN.m4 = {
     $$('#m4-tab button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-tab') === t); });
     $('m4-daftar').hidden = t !== 'belum';
     $('m4-lunas').hidden = t !== 'lunas';
+    $('m4-riwayat-filter').hidden = t !== 'lunas';
   },
-  // Transaksi yang sudah lunas hari ini → lihat & cetak ulang struk
+  // Riwayat transaksi lunas/refund: per tanggal, atau cari nomor nota/nama di semua tanggal → lihat, cetak ulang, refund
   muatLunas: function (diam) {
     const self = this;
     if (!navigator.onLine) { $('m4-lunas').innerHTML = '<p class="kosong">Riwayat transaksi butuh koneksi internet.</p>'; return; }
-    if (!diam && !B.lunas) $('m4-lunas').innerHTML = kerangka('baris', 3);
-    (diam ? panggilLatar : panggil)('transaksiHariIni').then(function (d) { B.lunas = d; self.renderLunas(); }).catch(function (e) { if (!diam) gagal(e); });
+    const cari = $('m4-cari-nota').value.trim();
+    const opsi = cari.length >= 2 ? { cari: cari } : { tanggal: $('m4-tgl').value };
+    const kunci = JSON.stringify(opsi);
+    B.rwKunci = kunci;
+    if (!diam || !B.lunas) $('m4-lunas').innerHTML = kerangka('baris', 3);
+    (diam ? panggilLatar : panggil)('transaksiHariIni', opsi).then(function (d) {
+      if (B.rwKunci !== kunci) return;   // filter sudah berubah lagi
+      B.lunas = d;
+      if (!$('m4-tgl').value && d.hariIni) { $('m4-tgl').value = d.hariIni; $('m4-tgl').max = d.hariIni; }
+      self.renderLunas();
+    }).catch(function (e) { if (!diam) gagal(e); });
   },
   renderLunas: function () {
     const d = B.lunas;
     if (!d) return;
+    const tglHari = d.tanggal === d.hariIni;
+    const r = d.ringkas || { jumlah: 0, total: 0, refund: 0 };
+    $('m4-riwayat-ringkas').innerHTML = d.cari
+      ? 'Hasil cari <b>"' + esc(d.cari) + '"</b>: ' + d.daftar.length + ' transaksi' + (d.terpotong ? ' (60 terbaru)' : '')
+      : '<b>' + esc(tglHari ? 'Hari ini' : fmtTanggal(d.tanggal, true)) + '</b> · ' + r.jumlah + ' transaksi · ' + esc(rp(r.total)) + (r.refund ? ' · ' + r.refund + ' refund' : '');
     $('m4-lunas').innerHTML = d.daftar.length ? d.daftar.map(function (x) {
       const tempat = x.Meja ? 'Meja ' + x.Meja : LABEL_TIPE[x.TipePesanan] || x.TipePesanan;
       const refund = x.Status === 'Refund';
+      const tglLain = x.TanggalBuku && x.TanggalBuku !== d.hariIni && (d.cari || !tglHari);
       return '<button type="button" class="kartu-pilih kartu-lunas' + (refund ? ' kartu-refund' : '') + '" data-lunas="' + esc(x.ID) + '"><span class="jam-kotak">' + esc(fmtJam(x.WaktuLunas) || '--') + '<span>' + esc(x.NoPesanan) + '</span></span>' +
-        '<span class="baris-teks"><strong>' + esc(tempat) + (x.Nama ? ' · ' + esc(x.Nama) : '') + '</strong><span class="baris-sub">' + esc(x.Item + ' item · ' + x.Metode.map(function (m) { return LABEL_METODE[m] || m; }).join(' + ')) + '</span></span>' +
+        '<span class="baris-teks"><strong>' + esc(tempat) + (x.Nama ? ' · ' + esc(x.Nama) : '') + '</strong><span class="baris-sub">' + esc((d.cari && tglLain ? fmtTanggal(x.TanggalBuku) + ' · ' : '') + x.Item + ' item · ' + x.Metode.map(function (m) { return LABEL_METODE[m] || m; }).join(' + ') + (x.Kasir ? ' · ' + x.Kasir : '')) + '</span></span>' +
         '<span class="baris-nilai">' + esc(rp(x.Total)) + (refund ? '<small class="badge badge-merah">Refund</small>' : '<small class="lunas-cetak"><svg class="ikon"><use href="#i-cetak"/></svg>Struk</small>') + '</span></button>';
-    }).join('') : '<p class="kosong">Belum ada transaksi lunas hari ini.</p>';
+    }).join('') : '<p class="kosong">' + (d.cari ? 'Tidak ada transaksi dengan nomor nota atau nama itu.' : tglHari ? 'Belum ada transaksi lunas hari ini.' : 'Tidak ada transaksi pada tanggal ini.') + '</p>';
   },
   bukaStrukLama: function (id) {
     panggil('ambilPesanan', id).then(function (L) {
@@ -2085,6 +2162,14 @@ $('btn-struk-refund').addEventListener('click', function () {
   });
 });
 $('m4-lunas').addEventListener('click', function (e) { const b = e.target.closest('[data-lunas]'); if (b) HALAMAN.m4.bukaStrukLama(b.getAttribute('data-lunas')); });
+$('m4-tgl').addEventListener('change', function () { $('m4-cari-nota').value = ''; HALAMAN.m4.muatLunas(); });
+let tundaCariNota = 0;
+$('m4-cari-nota').addEventListener('input', function () {
+  clearTimeout(tundaCariNota);
+  const v = this.value.trim();
+  if (v.length === 1) return;
+  tundaCariNota = setTimeout(function () { HALAMAN.m4.muatLunas(); }, 450);
+});
 
 // Struk teks (32 kolom = kertas 58 mm, 48 kolom = 80 mm). mentah = true → baris bertanda gaya untuk printer thermal:
 // awalan \u0001 = judul (tengah, besar, tebal), \u0002 = tebal.
@@ -3467,7 +3552,7 @@ $('m9').addEventListener('click', function (e) {
   if (a === 'ubah-bahan') HALAMAN.m9.bukaBahan(S.peta.bahan[id]);
   if (a === 'hapus-bahan') {
     konfirmasi({ judul: 'Hapus bahan ' + S.peta.bahan[id].NamaBahan + '?', ya: 'Hapus' }).then(function (ya) {
-      if (ya) panggil('hapusBahan', id).then(function () { buangBaris(S.master.bahan, id); bangunPeta(); simpanCache(); HALAMAN.m9.render(); toast('Bahan dihapus.', 'sukses'); }).catch(gagal);
+      if (ya) panggil('hapusBahan', id).then(function () { buangBaris(S.master.bahan, id); bangunPeta(); simpanCache(); perbaruiStokMenipis(true, hitungMenipisLokal()); HALAMAN.m9.render(); toast('Bahan dihapus.', 'sukses'); }).catch(gagal);
     });
   }
 });
@@ -3481,6 +3566,7 @@ $('form-bahan').addEventListener('submit', function (e) {
     gantiBaris(S.master.bahan, b);
     bangunPeta();
     simpanCache();
+    perbaruiStokMenipis(true, hitungMenipisLokal());
     tutupModal('modal-bahan');
     HALAMAN.m9.render();
     if (!data.ID && data.Stok) HALAMAN.m9.muatRiwayat();
@@ -3504,11 +3590,108 @@ $('form-mutasi').addEventListener('submit', function (e) {
     S.master.menu = h.menu;
     bangunPeta();
     simpanCache();
+    perbaruiStokMenipis(true, h.stokMenipis || hitungMenipisLokal());
     tutupModal('modal-mutasi');
     HALAMAN.m9.render();
     HALAMAN.m9.muatRiwayat();
     toast('Stok ' + h.bahan.NamaBahan + ' sekarang ' + num(h.bahan.Stok).toLocaleString('id-ID') + ' ' + h.bahan.Satuan + '.', 'sukses');
   }).catch(function (e) { if (e.antre) { tutupModal('modal-mutasi'); HALAMAN.m9.render(); } else gagal(e); }).finally(function () { tombolMuat($('btn-mutasi-simpan'), false); });
+});
+
+// ---------- Stok opname: hitung fisik semua bahan sekaligus ----------
+const OP = { isi: {} };
+function bukaOpname() {
+  if (!navigator.onLine) { toast('Stok opname butuh koneksi internet.', 'error'); return; }
+  if (!(S.master.bahan || []).length) { toast('Belum ada bahan.', 'error'); return; }
+  OP.isi = {};
+  $('op-cari').value = '';
+  $('op-catatan').value = '';
+  $('op-judul').textContent = 'Stok opname · ' + fmtTanggal(hariIni());
+  renderOpname();
+  bukaModal('modal-opname');
+}
+function renderOpname() {
+  const cari = $('op-cari').value.trim().toLowerCase();
+  const daftar = (S.master.bahan || []).slice().sort(function (a, b) { return String(a.NamaBahan).localeCompare(String(b.NamaBahan), 'id'); });
+  $('op-daftar').innerHTML = daftar.map(function (b) {
+    const v = OP.isi[b.ID] === undefined ? '' : OP.isi[b.ID];
+    return '<div class="op-baris" data-op="' + esc(b.ID) + '"' + (cari && b.NamaBahan.toLowerCase().indexOf(cari) < 0 ? ' hidden' : '') + '>' +
+      '<div class="op-nama"><strong>' + esc(b.NamaBahan) + '</strong><small>Tercatat ' + esc(num(b.Stok).toLocaleString('id-ID') + ' ' + b.Satuan) + '</small></div>' +
+      '<label class="op-input"><input class="input" type="number" min="0" step="any" inputmode="decimal" placeholder="Fisik" value="' + esc(v) + '" aria-label="Stok fisik ' + esc(b.NamaBahan) + '"><span>' + esc(b.Satuan) + '</span></label>' +
+      '<span class="op-selisih"></span></div>';
+  }).join('');
+  $$('#op-daftar .op-baris').forEach(tandaiSelisihOpname);
+  ringkasOpname();
+}
+function tandaiSelisihOpname(baris) {
+  const b = S.peta.bahan[baris.getAttribute('data-op')];
+  const v = OP.isi[b.ID];
+  const el = baris.querySelector('.op-selisih');
+  if (v === undefined || v === '') { el.textContent = ''; el.className = 'op-selisih'; baris.classList.remove('op-beda'); return; }
+  const sel = Math.round((num(v) - num(b.Stok)) * 1000) / 1000;
+  el.textContent = sel ? (sel > 0 ? '+' : '−') + Math.abs(sel).toLocaleString('id-ID') : 'Sesuai';
+  el.className = 'op-selisih ' + (sel > 0 ? 'teks-hijau' : sel < 0 ? 'teks-merah' : 'op-sesuai');
+  baris.classList.toggle('op-beda', !!sel);
+}
+function ringkasOpname() {
+  const ids = Object.keys(OP.isi).filter(function (id) { return OP.isi[id] !== '' && S.peta.bahan[id]; });
+  const beda = ids.filter(function (id) { return Math.round((num(OP.isi[id]) - num(S.peta.bahan[id].Stok)) * 1000) / 1000; });
+  $('op-ringkas').textContent = ids.length ? ids.length + ' dihitung · ' + beda.length + ' selisih' : (S.master.bahan || []).length + ' bahan';
+}
+$('btn-opname').addEventListener('click', bukaOpname);
+$('op-cari').addEventListener('input', function () {
+  const c = this.value.trim().toLowerCase();
+  $$('#op-daftar .op-baris').forEach(function (r) { const b = S.peta.bahan[r.getAttribute('data-op')]; r.hidden = !!c && b.NamaBahan.toLowerCase().indexOf(c) < 0; });
+});
+$('op-daftar').addEventListener('input', function (e) {
+  const baris = e.target.closest('[data-op]');
+  if (!baris) return;
+  const v = e.target.value.trim();
+  if (v === '') delete OP.isi[baris.getAttribute('data-op')]; else OP.isi[baris.getAttribute('data-op')] = v;
+  tandaiSelisihOpname(baris);
+  ringkasOpname();
+});
+$('btn-op-salin').addEventListener('click', function () {
+  (S.master.bahan || []).forEach(function (b) { if (OP.isi[b.ID] === undefined || OP.isi[b.ID] === '') OP.isi[b.ID] = String(num(b.Stok)); });
+  const c = $('op-cari').value;
+  renderOpname();
+  $('op-cari').value = c;
+  toast('Kolom kosong diisi sesuai stok tercatat. Ubah yang berbeda saja.', 'info');
+});
+$('form-opname').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const ids = Object.keys(OP.isi).filter(function (id) { return OP.isi[id] !== '' && S.peta.bahan[id]; });
+  if (!ids.length) { toast('Isi stok fisik minimal satu bahan.', 'error'); return; }
+  const salah = ids.filter(function (id) { const n = Number(OP.isi[id]); return !isFinite(n) || n < 0; });
+  if (salah.length) {
+    const r = $('op-daftar').querySelector('[data-op="' + salah[0] + '"] input');
+    return tandaiSalah(r, 'Stok fisik ' + S.peta.bahan[salah[0]].NamaBahan + ' tidak valid.');
+  }
+  const beda = ids.filter(function (id) { return Math.round((num(OP.isi[id]) - num(S.peta.bahan[id].Stok)) * 1000) / 1000; });
+  const rinci = beda.slice(0, 6).map(function (id) {
+    const b = S.peta.bahan[id], sel = Math.round((num(OP.isi[id]) - num(b.Stok)) * 1000) / 1000;
+    return b.NamaBahan + ' ' + (sel > 0 ? '+' : '−') + Math.abs(sel).toLocaleString('id-ID') + ' ' + b.Satuan;
+  }).join(', ') + (beda.length > 6 ? ', +' + (beda.length - 6) + ' lainnya' : '');
+  konfirmasi({
+    judul: 'Simpan stok opname?',
+    pesan: ids.length + ' bahan dihitung. ' + (beda.length ? beda.length + ' bahan berbeda dan stoknya disesuaikan: ' + rinci + '.' : 'Semua sesuai catatan, tidak ada stok yang berubah.'),
+    ya: 'Simpan opname', bahaya: false
+  }).then(function (ya) {
+    if (!ya) return;
+    const data = { kodeOp: uuid(), catatan: $('op-catatan').value.trim(), items: ids.map(function (id) { return { bahanId: id, fisik: num(OP.isi[id]) }; }) };
+    tombolMuat($('btn-op-simpan'), true);
+    return panggil('stokOpname', data).then(function (h) {
+      S.master.bahan = h.bahan;
+      S.master.menu = h.menu;
+      bangunPeta();
+      simpanCache();
+      perbaruiStokMenipis(true, h.stokMenipis);
+      tutupModal('modal-opname');
+      HALAMAN.m9.render();
+      HALAMAN.m9.muatRiwayat();
+      toast('Stok opname tersimpan: ' + h.dihitung + ' bahan dihitung, ' + h.berubah.length + ' disesuaikan.', 'sukses');
+    }).catch(gagal).finally(function () { tombolMuat($('btn-op-simpan'), false); });
+  });
 });
 // ===== AKHIR BLOK: M9_STOK =====
 
@@ -3780,6 +3963,21 @@ $('m12-tab').addEventListener('click', function (e) { const b = e.target.closest
 // ===== AKHIR BLOK: M12_MENU_DIGITAL =====
 
 // ===== BLOK: HAPUS_CONTOH =====
+$('btn-bk-sekarang').addEventListener('click', function () {
+  const btn = this;
+  tombolMuat(btn, true);
+  panggil('backupSekarang').then(function (d) { HALAMAN.m13.renderBackup(d); toast('Backup selesai. Salinan tersimpan di Google Drive.', 'sukses'); })
+    .catch(gagal).finally(function () { tombolMuat(btn, false); });
+});
+$('btn-bk-atur').addEventListener('click', function () {
+  const btn = this;
+  const data = { aktif: $('bk-aktif').checked, jam: num($('bk-jam').value), simpan: num($('bk-simpan').value) };
+  tombolMuat(btn, true);
+  panggil('aturBackup', data).then(function (d) {
+    HALAMAN.m13.renderBackup(d);
+    toast(d.aktif ? 'Backup otomatis aktif setiap hari pukul ' + pad(d.jam) + '.00 WIT.' : 'Backup otomatis dimatikan.', 'sukses');
+  }).catch(gagal).finally(function () { tombolMuat(btn, false); });
+});
 $('btn-hapus-contoh').addEventListener('click', function () {
   const btn = this;
   tombolMuat(btn, true);
@@ -3809,7 +4007,7 @@ $('btn-reset-transaksi').addEventListener('click', function () {
     const antre = Antrean.daftar().length;
     return konfirmasi({
       judul: 'Hapus SEMUA transaksi?',
-      pesan: 'Yang akan dihapus: ' + isi + '. Stok bahan dikembalikan, menu & data master tetap. Tindakan ini TIDAK bisa dibatalkan.' +
+      pesan: 'Yang akan dihapus: ' + isi + '. Stok bahan dikembalikan, menu & data master tetap. Salinan (backup) database dibuat otomatis lebih dulu di Google Drive.' +
         (antre ? ' Perhatian: ada ' + antre + ' data offline di perangkat ini yang belum terkirim.' : ''),
       ya: 'Hapus semua', input: { label: 'Ketik HAPUS untuk mengonfirmasi', wajib: true }
     }).then(function (teks) {
@@ -3819,7 +4017,7 @@ $('btn-reset-transaksi').addEventListener('click', function () {
       return panggil('resetTransaksi', { jalankan: true, konfirmasi: teks }).then(function (h) {
         S.dashboard = null; S.pesananAktif = []; S.pesananLokal = []; simpanPesananLokal();
         B.lunas = null; LP.data = null; OPS.data = null; KS.data = null; PK.data = null; ST.riwayat = null; QR.data = null;
-        toast('Semua transaksi dihapus. Stok ' + h.stokKembali + ' bahan dikembalikan. Aplikasi siap dipakai dari nol.', 'sukses');
+        toast('Semua transaksi dihapus. Stok ' + h.stokKembali + ' bahan dikembalikan.' + (h.backup ? ' Salinan sebelum dihapus tersimpan di folder Backup.' : '') + ' Aplikasi siap dipakai dari nol.', 'sukses');
         return segarkanSemua().then(function () { return segarkanStatusOps(); });
       });
     });
@@ -3860,6 +4058,50 @@ HALAMAN.m13 = {
     $('st-batas-jam').value = p.BatasJamKerja || 8;
     $('st-jam-buka').value = p.JamBuka || '08:00';
     $('st-jam-tutup').value = p.JamTutup || '22:00';
+    this.muatBackup();
+  },
+  // ---------- Backup data (Admin/Owner) ----------
+  muatBackup: function () {
+    const self = this;
+    if (!adminKah()) { $('kartu-backup').hidden = true; return; }
+    $('kartu-backup').hidden = false;
+    if (!$('bk-jam').options.length) {
+      let o = '';
+      for (let j = 0; j < 24; j++) o += '<option value="' + j + '">' + pad(j) + '.00</option>';
+      $('bk-jam').innerHTML = o;
+    }
+    if (!navigator.onLine) { $('bk-status').textContent = 'Offline'; return; }
+    panggilLatar('statusBackup').then(function (d) { self.renderBackup(d); }).catch(function (e) {
+      $('bk-status').className = 'badge badge-abu'; $('bk-status').textContent = 'Gagal memuat';
+      $('bk-peringatan').hidden = false; $('bk-peringatan').textContent = e.message;
+    });
+  },
+  renderBackup: function (d) {
+    AT.backup = d;
+    $('bk-status').className = 'badge ' + (d.aktif ? 'badge-hijau' : 'badge-kuning');
+    $('bk-status').textContent = d.aktif ? 'Otomatis aktif' : 'Otomatis mati';
+    $('bk-aktif').checked = !!d.aktif;
+    $('bk-jam').value = String(d.jam);
+    const simpan = String(d.simpan);
+    if (![].some.call($('bk-simpan').options, function (o) { return o.value === simpan; })) $('bk-simpan').insertAdjacentHTML('beforeend', '<option value="' + esc(simpan) + '">' + esc(simpan) + ' terakhir</option>');
+    $('bk-simpan').value = simpan;
+    const t = d.terakhir;
+    $('bk-terakhir').innerHTML = t
+      ? '<svg class="ikon"><use href="#i-cek"/></svg><span>Backup terakhir <b>' + esc(fmtTanggal(t.waktu) + ' ' + fmtJam(t.waktu)) + '</b> · ' + esc(t.jenis) + '</span>' + (t.url ? '<a href="' + esc(t.url) + '" target="_blank" rel="noopener">Buka</a>' : '')
+      : '<svg class="ikon"><use href="#i-awas"/></svg><span>Belum pernah ada backup.</span>';
+    $('bk-terakhir').classList.toggle('bk-belum', !t);
+    const awas = [];
+    if (d.gagal) awas.push('Backup otomatis gagal pada ' + fmtTanggal(d.gagal.waktu) + ' ' + fmtJam(d.gagal.waktu) + ': ' + d.gagal.pesan);
+    if (!d.izin) awas.push(d.pesanIzin);
+    $('bk-peringatan').hidden = !awas.length;
+    $('bk-peringatan').textContent = awas.join(' ');
+    $('bk-jml').textContent = d.daftar.length;
+    $('bk-daftar').innerHTML = d.daftar.length ? d.daftar.map(function (x) {
+      const jenis = (x.nama.match(/\(([^)]+)\)$/) || [])[1] || '';
+      return '<a class="bk-item" href="' + esc(x.url) + '" target="_blank" rel="noopener"><span><b>' + esc(fmtTanggal(x.waktu) + ' ' + fmtJam(x.waktu)) + '</b><small>' + esc(jenis) + '</small></span><svg class="ikon"><use href="#i-panah"/></svg></a>';
+    }).join('') : '<p class="kosong">Belum ada salinan.</p>';
+    $('bk-folder').hidden = !d.folderUrl;
+    if (d.folderUrl) $('bk-folder').href = d.folderUrl;
   },
   renderDiskon: function () {
     const d = S.master.diskon || [];

@@ -4,7 +4,7 @@
    - Berkas aplikasi (css/js/gambar) memakai alamat ber-versi (?v=...) → disimpan & dipakai dari cache.
    - Pustaka luar (font Google, Chart.js) disimpan agar tampilan & grafik tetap utuh saat offline.
    - Permintaan ke server Google Apps Script TIDAK PERNAH disentuh (data selalu langsung ke server). */
-const VERSI_SW = '2026.11.30.16';
+const VERSI_SW = '2026.11.30.17';
 const CACHE_APP = 'gm-app-v1';
 const CACHE_LUAR = 'gm-luar-v1';
 const KERANGKA = ['./', 'css/style.css', 'js/config.js', 'js/app.js', 'img/logo.png', 'manifest.webmanifest',
