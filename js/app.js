@@ -581,8 +581,8 @@ function bangunNavigasi() {
   const prioritas = ['m2', 'm3', 'm4', 'm1', 'm5'].filter(boleh).slice(0, 4);
   $('tabbar').innerHTML = prioritas.map(function (id) {
     const m = MENU.filter(function (x) { return x.id === id; })[0];
-    return '<button class="tab-item" type="button" data-menu="' + id + '"><svg class="ikon"><use href="#' + m.ikon + '"/></svg>' + esc(m.tab || m.judul.split(' ')[0]) + '</button>';
-  }).join('') + '<button id="tab-lainnya" class="tab-item" type="button"><svg class="ikon"><use href="#i-lainnya"/></svg>Lainnya</button>';
+    return '<button class="tab-item" type="button" data-menu="' + id + '"><span class="tab-ikon"><svg class="ikon"><use href="#' + m.ikon + '"/></svg></span>' + esc(m.tab || m.judul.split(' ')[0]) + '</button>';
+  }).join('') + '<button id="tab-lainnya" class="tab-item" type="button"><span class="tab-ikon"><svg class="ikon"><use href="#i-lainnya"/></svg></span>Lainnya</button>';
   // Menu HP: dikelompokkan, ikon di kotak lembut, label pendek
   $('sheet-lainnya-isi').innerHTML = KELOMPOK_HP.map(function (k) {
     const isi = k.menu.filter(boleh).map(function (id) {

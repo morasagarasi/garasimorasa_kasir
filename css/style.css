@@ -1486,3 +1486,29 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 .menu-hp-grid { gap: 10px 4px; }
 .menu-hp-item { gap: 7px; }
 /* ===== AKHIR BLOK: IKON_3D ===== */
+
+/* ===== BLOK: TAB_AKTIF_3D ===== */
+/* Tab bawah HP: ikon garis biasa; hanya tab aktif yang naik menjadi kotak 3D oranye bergaya ikon aplikasi */
+.tab-item { gap: 2px; -webkit-tap-highlight-color: transparent; }
+.tab-item.aktif::before { display: none; }
+.tab-ikon { position: relative; isolation: isolate; width: 38px; height: 32px; border-radius: 12px; display: grid; place-items: center; color: inherit;
+  transition: transform .22s cubic-bezier(.2, .9, .3, 1.3), background-color .2s ease, box-shadow .2s ease, width .2s ease; }
+.tab-ikon .ikon { width: 22px; height: 22px; }
+.tab-item.aktif { color: var(--accent-dark); }
+.tab-item.aktif .tab-ikon { width: 40px; height: 34px; color: #fff; transform: translateY(-3px);
+  background: linear-gradient(155deg, #FFAD5C 0%, #E8661A 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .5), inset 0 -2.5px 5px rgba(0, 0, 0, .15), 0 6px 12px -5px rgba(232, 102, 26, .75), 0 1px 2px rgba(0, 0, 0, .08); }
+.tab-item.aktif .tab-ikon::before { content: ''; position: absolute; inset: 2px 2px 52% 2px; border-radius: 10px 10px 16px 16px / 10px 10px 8px 8px; z-index: -1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, 0)); pointer-events: none; }
+.tab-item.aktif .tab-ikon .ikon { color: #fff; stroke-width: 2.1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .28)); }
+.tab-item.aktif { font-weight: 800; }
+.tab-item:active .tab-ikon { transform: translateY(0) scale(.9); }
+.tab-item.aktif:active .tab-ikon { transform: translateY(-1px) scale(.94); }
+.tab-angka { top: 2px; }
+
+/* Indikator cafe di topbar: tutup = ikon kunci merah lembut, buka = titik hijau */
+.indikator-cafe .ikon-cafe-tutup { display: none; width: 15px; height: 15px; stroke-width: 2.2; }
+.indikator-cafe:not(.cafe-buka) { background: var(--merah-soft); color: var(--merah); }
+.indikator-cafe:not(.cafe-buka) .titik-cafe { display: none; }
+.indikator-cafe:not(.cafe-buka) .ikon-cafe-tutup { display: block; }
+/* ===== AKHIR BLOK: TAB_AKTIF_3D ===== */
