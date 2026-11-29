@@ -1595,3 +1595,93 @@ textarea.input::placeholder { font-size: 14px; }
 .tiket-pindah { display: flex; align-items: center; gap: 6px; margin: 6px 12px 0; padding: 6px 10px; border-radius: 10px; background: #FEF3C7; color: #92400E; font-size: 13px; font-weight: 800; }
 .tiket-pindah .ikon { width: 16px; height: 16px; }
 /* ===== AKHIR BLOK: MEJA_LUNAS ===== */
+
+/* ===== BLOK: HP_RAPI ===== */
+/* Perbaikan tampilan HP: daftar ringkas, placeholder, tab, kartu angka, tombol */
+@media (max-width: 1023px) {
+  /* Denah meja: kartu "Pilih meja…" tidak perlu tampil, detail muncul saat meja dipilih */
+  #m3-detail:has(> #m3-detail-kosong:not([hidden])) { display: none; }
+}
+@media (max-width: 767px) {
+  #m6-detail:has(> #m6-detail-kosong:not([hidden])),
+  #m7-detail:has(> #m7-detail-kosong:not([hidden])) { display: none; }
+
+  /* --- Daftar ringkas 2 baris (Kelola Menu, Stok, Riwayat stok, Pengeluaran) --- */
+  .tabel-ringkas tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 5px; row-gap: 3px; padding: 10px 2px; }
+  .tabel-ringkas tr::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+  .tabel-ringkas td { display: block; padding: 0; border: 0; text-align: left; font-weight: 400; min-width: 0; }
+  .tabel-ringkas td::before { content: none; }
+  .tabel-ringkas td.kosong { flex: 1 1 100%; text-align: center; padding: 18px 0; }
+  .tabel-ringkas td[data-l]:first-child { font-weight: 400; }
+  /* baris 1: nama (maks. 2 baris) */
+  .rk-menu td[data-l="Menu"], .rk-bahan td[data-l="Bahan"] { flex: 1 1 0; font-size: 15px; font-weight: 800; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .tabel-ringkas .aksi-baris .tombol-ikon { width: 36px; height: 36px; }
+  .tabel-ringkas .saklar { min-height: 36px; gap: 8px; font-size: 12.5px; color: var(--muted); }
+  .tabel-ringkas .badge { height: 22px; padding: 0 8px; font-size: 11.5px; }
+  .tabel-ringkas .badge-laci { margin-left: 6px; }
+
+  /* Kelola Menu: Menu | saklar + ubah  /  Kategori · Rp harga · margin */
+  .rk-menu td[data-l="Menu"] { order: 1; }
+  .rk-menu td[data-l="Tampil di kasir"] { order: 2; flex: none; }
+  .rk-menu td[data-l=""] { order: 2; flex: none; margin-left: 0; }
+  .rk-menu td[data-l="Kategori"], .rk-menu td[data-l="Harga"], .rk-menu td[data-l="Margin"] { order: 4; flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .rk-menu td[data-l="Harga"]::before { content: '· Rp\00a0'; margin-right: 0; }
+  .rk-menu td[data-l="Margin"]::before { content: '· margin\00a0'; }
+  .rk-menu td[data-l="Modal"] { display: none; }
+
+  /* Stok bahan: Bahan | status  /  stok · min ........ Catat ✎ 🗑 */
+  .rk-bahan td[data-l="Bahan"] { order: 1; }
+  .rk-bahan td[data-l="Status"] { order: 2; flex: none; }
+  .rk-bahan td[data-l="Stok"], .rk-bahan td[data-l="Minimum"] { order: 4; flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .rk-bahan td[data-l="Stok"] { color: var(--text); font-weight: 800; }
+  .rk-bahan td[data-l="Minimum"]::before { content: '· min\00a0'; }
+  .rk-bahan td[data-l=""] { order: 6; margin-left: auto; }
+
+  /* Riwayat stok: Bahan | jumlah  /  jenis · waktu · oleh  /  keterangan */
+  .rk-mutasi td[data-l="Bahan"] { order: 1; flex: 1 1 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rk-mutasi td[data-l="Jumlah"] { order: 2; flex: none; font-weight: 800; }
+  .rk-mutasi td[data-l="Jenis"] { order: 4; flex: none; }
+  .rk-mutasi td[data-l="Waktu"], .rk-mutasi td[data-l="Oleh"] { order: 5; flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .rk-mutasi td[data-l="Oleh"]::before { content: '·\00a0'; }
+  .rk-mutasi td[data-l="Keterangan"] { order: 7; flex: 1 1 100%; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Pengeluaran: Keterangan | jumlah  /  tanggal · kategori · oleh ........ ✎ 🗑 */
+  .rk-pk td[data-l="Keterangan"] { order: 1; flex: 1 1 0; font-weight: 800; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rk-pk td[data-l="Jumlah"] { order: 2; flex: none; font-weight: 800; }
+  .rk-pk td[data-l="Tanggal"], .rk-pk td[data-l="Kategori"], .rk-pk td[data-l="Oleh"] { order: 4; flex: none; font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .rk-pk td[data-l="Kategori"]::before, .rk-pk td[data-l="Oleh"]::before { content: '·\00a0'; }
+  .rk-pk td[data-l=""] { order: 6; margin-left: auto; }
+
+  /* Kelola Menu: tab selebar layar, kotak cari di bawahnya (tidak terpotong "Car…") */
+  #m8 > .kepala-halaman > #m8-tab { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+  #m8 > .kepala-halaman > .cari { flex: 1 1 100%; }
+
+  /* --- Tab Pengaturan & Operasional: 2 kolom penuh, tidak terpotong --- */
+  #m13-tab, #ops-tab { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; overflow: visible; }
+  #m13-tab button, #ops-tab button { padding: 0 8px; white-space: normal; line-height: 1.2; }
+  #m13-tab button[hidden], #ops-tab button[hidden] { display: none; }
+
+  /* --- Kartu angka: kartu utama selebar layar --- */
+  #m7 > .grid-stat-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #m7 > .grid-stat-3 > .stat:first-child { grid-column: 1 / -1; }
+  #m11-kartu > .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
+
+  /* --- Menu terlaris (Laporan): daftar 2 baris, nama tidak terpotong --- */
+  .tabel-terlaris thead { display: none; }
+  .tabel-terlaris tr { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 5px; row-gap: 2px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .tabel-terlaris tr:last-child { border-bottom: 0; }
+  .tabel-terlaris tr::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+  .tabel-terlaris td { display: block; padding: 0; border: 0; text-align: left; }
+  .tabel-terlaris td.kosong { flex: 1 1 100%; text-align: center; }
+  .tabel-terlaris td:nth-child(1) { order: 1; flex: 1 1 0; min-width: 0; line-height: 1.3; }
+  .tabel-terlaris td:nth-child(3) { order: 2; font-weight: 800; }
+  .tabel-terlaris td:nth-child(3)::before { content: 'Rp\00a0'; }
+  .tabel-terlaris td:nth-child(2), .tabel-terlaris td:nth-child(4) { order: 4; font-size: 12.5px; font-weight: 600; }
+  .tabel-terlaris td:nth-child(2) { color: var(--muted); }
+  .tabel-terlaris td:nth-child(2)::after { content: '\00a0terjual'; }
+  .tabel-terlaris td:nth-child(4)::before { content: '· margin\00a0'; color: var(--muted); }
+
+}
+/* Tombol "Lihat laporan" di Dashboard: area sentuh minimal 40px (HP, tablet, laptop) */
+#btn-m1-laporan { min-height: 40px; padding: 0 4px; }
+/* ===== AKHIR BLOK: HP_RAPI ===== */
