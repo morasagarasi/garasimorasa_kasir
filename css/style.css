@@ -1393,3 +1393,61 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 .cari-gelap:focus-within { box-shadow: 0 0 0 2px rgba(245, 124, 31, .18); }
 @media (min-width: 768px) { .cari-gelap { height: 46px; min-height: 46px; } }
 /* ===== AKHIR BLOK: FRESH_2026 ===== */
+
+/* ===== BLOK: KAS_PRINTER_PWA ===== */
+/* Kartu atas Operasional: status cafe, shift saya, kas laci */
+@media (min-width: 900px) {
+  .ops-atas:has(#ops-kas:not([hidden])) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .ops-atas:has(#ops-kas:not([hidden])) #ops-hero { grid-column: 1 / -1; }
+}
+@media (min-width: 1280px) {
+  .ops-atas:has(#ops-kas:not([hidden])) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) minmax(0, 1fr); }
+  .ops-atas:has(#ops-kas:not([hidden])) #ops-hero { grid-column: auto; }
+}
+.ops-kas { display: flex; flex-direction: column; gap: 6px; }
+.ops-kas .kartu-kepala { margin-bottom: 4px; }
+.ops-kas-rinci { display: grid; gap: 2px; margin: 2px 0 4px; }
+.ops-kas-rinci .kr { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed var(--line); }
+.ops-kas-rinci .kr span { color: var(--muted); font-weight: 600; }
+.ops-kas-rinci .kr strong { font-variant-numeric: tabular-nums; }
+.ops-kas-rinci .kr-tebal strong, .ops-kas-rinci .kr-tebal span { color: var(--text); font-weight: 800; }
+.ops-kas-aksi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: auto; padding-top: 6px; }
+.ops-kas-aksi:has(#btn-kas-mutasi:not([hidden])) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ops-kas-aksi .tombol { min-width: 0; white-space: nowrap; }
+@media (max-width: 767px) { .indikator-pc { display: none !important; } }
+
+.selisih-plus { color: var(--hijau); font-weight: 800; }
+.selisih-minus { color: var(--merah); font-weight: 800; }
+.selisih-nol { color: var(--muted); font-weight: 700; }
+
+.segmen-penuh { display: flex; width: 100%; }
+.segmen-penuh button { flex: 1 1 0; padding: 0 8px; }
+.input-besar { height: 52px; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Tutup & hitung kas */
+.kt-pecahan { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 6px 0 14px; }
+.kt-item { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.kt-item span { font-size: 13.5px; font-weight: 700; }
+.kt-item small { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+.kt-item .input { height: 38px; min-height: 38px; padding: 0 8px; text-align: center; font-weight: 700; }
+.kt-banding { display: grid; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--primary-soft); margin: 4px 0 10px; }
+.kt-banding div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.kt-banding span { color: var(--muted); font-weight: 600; }
+.km-daftar { display: grid; gap: 0; margin-top: 6px; }
+.km-daftar h4 { font-size: 13px; color: var(--muted); margin: 8px 0 4px; }
+.km-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 13.5px; }
+.km-baris small { display: block; color: var(--muted); font-size: 12px; }
+
+/* Printer struk */
+.pr-status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--primary-soft); font-size: 14px; font-weight: 600; margin-bottom: 12px; }
+.pr-status::before { content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: #B9BEC4; }
+.pr-status.pr-siap::before { background: var(--hijau); box-shadow: 0 0 0 4px var(--hijau-soft); }
+.pr-status.pr-putus::before { background: var(--accent); }
+#modal-printer .grid-tombol .tombol { min-width: 0; font-size: 13.5px; }
+#modal-printer .field { margin-bottom: 10px; }
+.badge-laci { margin-left: 6px; }
+/* ===== AKHIR BLOK: KAS_PRINTER_PWA ===== */
+#btn-pasang-hp[hidden] + #btn-keluar-hp { grid-column: 1 / -1; }
+.indikator-pc { background: #fff; color: var(--text); border: 1px solid var(--line); cursor: pointer; max-width: 190px; }
+.indikator-pc span { overflow: hidden; text-overflow: ellipsis; }
+.indikator-printer.printer-siap { background: var(--hijau-soft); border-color: #CDEBD8; color: var(--hijau); }

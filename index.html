@@ -13,8 +13,13 @@
 <meta name="theme-color" content="#F6F5F2">
 <meta name="description" content="Garasi Morasa Coffee & Roastery — kasir, menu digital, dan operasional cafe.">
 <link rel="icon" type="image/png" href="img/logo.png">
-<link rel="apple-touch-icon" href="img/logo.png">
-<link rel="stylesheet" href="css/style.css?v=2026.11.30.4">
+<link rel="apple-touch-icon" href="img/ikon/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Garasi Morasa">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="css/style.css?v=2026.11.30.5">
 </head>
 <body>
 
@@ -38,6 +43,9 @@
     <symbol id="i-atur" viewBox="0 0 24 24"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.5-1.5M5.5 18.5 7 17M17 17l1.5 1.5M5.5 5.5 7 7"/></symbol>
     <symbol id="i-keluar" viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></symbol>
     <symbol id="i-masuk" viewBox="0 0 24 24"><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l4 4-4 4M13 12H3"/></symbol>
+    <symbol id="i-printer" viewBox="0 0 24 24"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M7 14h10v7H7zM17 11h.01"/></symbol>
+    <symbol id="i-laci" viewBox="0 0 24 24"><path d="M3 10h18v10H3zM5 10l2-5h10l2 5M9 15h6M7.5 7.5h9"/></symbol>
+    <symbol id="i-pasang" viewBox="0 0 24 24"><path d="M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 7v7M9 11l3 3 3-3M11 18.5h2"/></symbol>
     <symbol id="i-cari" viewBox="0 0 24 24"><path d="M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5"/></symbol>
     <symbol id="i-tambah" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-kurang" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
@@ -169,6 +177,8 @@
         <button id="btn-shift" class="indikator indikator-shift" type="button" aria-label="Shift kerja saya" hidden>
           <svg class="ikon"><use href="#i-jam"/></svg><span id="teks-shift">Mulai shift</span>
         </button>
+        <button id="btn-pasang" class="indikator indikator-pc" type="button" aria-label="Pasang aplikasi" title="Pasang aplikasi di perangkat ini" hidden><svg class="ikon"><use href="#i-pasang"/></svg><span>Pasang</span></button>
+        <button id="btn-printer" class="indikator indikator-pc indikator-printer" type="button" aria-label="Printer struk" title="Printer struk"><svg class="ikon"><use href="#i-printer"/></svg><span id="teks-printer">Printer</span></button>
         <button id="status-koneksi" class="indikator indikator-online" type="button" aria-label="Status koneksi">
           <svg class="ikon"><use id="ikon-koneksi" href="#i-online"/></svg><span id="teks-koneksi">Online</span>
         </button>
@@ -802,6 +812,17 @@
             <p id="ops-shift-info" class="teks-redup teks-kecil">Tekan Mulai Shift saat mulai bekerja. Jam kerja dihitung dari shift, bukan dari login.</p>
             <button id="btn-ops-shift" class="tombol tombol-utama tombol-blok" type="button"><svg class="ikon"><use href="#i-jam"/></svg>Mulai Shift</button>
           </div>
+          <div id="ops-kas" class="kartu ops-kas" hidden>
+            <div class="kartu-kepala"><h3 class="kartu-judul">Kas laci</h3><span id="ops-kas-badge" class="badge badge-st-kosong">Tertutup</span></div>
+            <span id="ops-kas-label" class="ops-label ops-label-gelap">Modal awal</span>
+            <div id="ops-kas-angka" class="ops-shift-timer angka">–</div>
+            <div id="ops-kas-rinci" class="ops-kas-rinci"></div>
+            <p id="ops-kas-info" class="teks-redup teks-kecil">Hitung uang di laci, lalu tekan Buka laci kas di awal shift.</p>
+            <div class="ops-kas-aksi">
+              <button id="btn-kas-mutasi" class="tombol tombol-garis" type="button" hidden><svg class="ikon"><use href="#i-pindah"/></svg>Catat kas</button>
+              <button id="btn-kas-aksi" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-laci"/></svg>Buka laci kas</button>
+            </div>
+          </div>
         </div>
 
         <div class="kepala-halaman ops-filter">
@@ -826,6 +847,7 @@
         <div id="ops-tab" class="segmen ops-tab">
           <button type="button" data-tab="ringkasan" class="aktif">Ringkasan</button>
           <button type="button" data-tab="jam">Jam kerja</button>
+          <button type="button" data-tab="kas" data-kas>Kas laci</button>
           <button type="button" data-tab="riwayat" data-admin>Buka &amp; tutup</button>
           <button type="button" data-tab="aktivitas" data-admin>Aktivitas</button>
           <button type="button" data-tab="izin" data-izin>Izin kasir</button>
@@ -875,6 +897,19 @@
               <table class="tabel tabel-tumpuk">
                 <thead><tr><th>Karyawan</th><th>Tanggal</th><th>Mulai</th><th>Selesai</th><th class="teks-kanan">Durasi</th><th>Status</th><th>Keterangan</th><th></th></tr></thead>
                 <tbody id="tbody-ops-shift"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="ops-panel-kas" class="ops-panel" hidden>
+          <div class="kartu">
+            <div class="kartu-kepala"><h3 class="kartu-judul">Riwayat kas laci</h3><span id="ops-kas-total" class="teks-redup teks-kecil"></span></div>
+            <p class="teks-redup teks-kecil">Kas seharusnya = modal awal + penjualan tunai + pelunasan kasbon tunai + kas masuk − kas keluar − setoran. Selisih = uang fisik − kas seharusnya.</p>
+            <div class="tabel-wrap">
+              <table class="tabel tabel-tumpuk">
+                <thead><tr><th>Tanggal</th><th>Sesi</th><th>Dibuka</th><th>Ditutup</th><th class="teks-kanan">Modal awal</th><th class="teks-kanan">Tunai masuk</th><th class="teks-kanan">Keluar &amp; setoran</th><th class="teks-kanan">Seharusnya</th><th class="teks-kanan">Uang fisik</th><th class="teks-kanan">Selisih</th><th>Catatan</th><th></th></tr></thead>
+                <tbody id="tbody-ops-kas"></tbody>
               </table>
             </div>
           </div>
@@ -1032,10 +1067,12 @@
       <div class="kartu-kepala"><h3 class="kartu-judul">Semua menu</h3><button id="btn-tutup-lainnya" class="tombol-ikon" type="button" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button></div>
       <div id="sheet-lainnya-isi" class="menu-hp"></div>
       <div class="grid-tombol">
+        <button id="btn-printer-hp" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-printer"/></svg>Printer struk</button>
         <button id="btn-password-hp" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-kunci"/></svg>Ganti password</button>
+        <button id="btn-pasang-hp" class="tombol tombol-garis" type="button" hidden><svg class="ikon"><use href="#i-pasang"/></svg>Pasang aplikasi</button>
         <button id="btn-keluar-hp" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-keluar"/></svg>Keluar</button>
       </div>
-      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.4</p>
+      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.5</p>
     </div>
   </div>
 </div>
@@ -1341,6 +1378,7 @@
       </div>
       <div class="field"><label class="label" for="pk-jumlah">Jumlah (Rp) *</label><input id="pk-jumlah" class="input" type="text" inputmode="numeric" autocomplete="off" required></div>
       <div class="field"><label class="label" for="pk-ket">Keterangan</label><input id="pk-ket" class="input" type="text" maxlength="200"></div>
+      <label id="pk-laci-wrap" class="saklar" hidden><input id="pk-laci" type="checkbox"><span class="saklar-tombol"></span>Dibayar dari laci kas (mengurangi kas seharusnya)</label>
     </div>
     <div class="modal-kaki"><button class="tombol tombol-garis" type="button" data-tutup="modal-pengeluaran">Batal</button><button id="btn-pk-simpan" class="tombol tombol-utama" type="submit">Simpan</button></div>
   </form>
@@ -1485,6 +1523,88 @@
   </form>
 </div>
 
+<div id="modal-printer" class="modal" hidden>
+  <div class="modal-kotak modal-sempit" role="dialog" aria-modal="true" aria-labelledby="pr-judul">
+    <div class="modal-kepala"><h3 id="pr-judul" class="kartu-judul">Printer struk</h3><button class="tombol-ikon" type="button" data-tutup="modal-printer" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button></div>
+    <div class="modal-isi">
+      <div id="pr-status" class="pr-status"></div>
+      <div class="field">
+        <span class="label">Cara mencetak</span>
+        <div id="pr-jenis" class="segmen segmen-penuh">
+          <button type="button" data-jenis="browser">Dialog cetak</button>
+          <button type="button" data-jenis="bluetooth">Bluetooth</button>
+          <button type="button" data-jenis="usb">USB</button>
+        </div>
+        <p id="pr-catatan" class="teks-redup teks-kecil"></p>
+      </div>
+      <div class="field">
+        <span class="label">Lebar kertas</span>
+        <div id="pr-lebar" class="segmen">
+          <button type="button" data-lebar="58">58 mm</button>
+          <button type="button" data-lebar="80">80 mm</button>
+        </div>
+      </div>
+      <label class="saklar"><input id="pr-otomatis" type="checkbox"><span class="saklar-tombol"></span>Cetak struk otomatis setelah lunas</label>
+      <label class="saklar" id="pr-laci-wrap"><input id="pr-laci" type="checkbox"><span class="saklar-tombol"></span>Buka laci uang saat bayar tunai</label>
+      <label class="saklar" id="pr-logo-wrap"><input id="pr-logo" type="checkbox"><span class="saklar-tombol"></span>Cetak logo di struk</label>
+      <div class="grid-tombol">
+        <button id="btn-pr-hubung" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-printer"/></svg>Hubungkan printer</button>
+        <button id="btn-pr-tes" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-cetak"/></svg>Cetak tes</button>
+        <button id="btn-pr-laci" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-laci"/></svg>Tes buka laci</button>
+        <button id="btn-pr-putus" class="tombol tombol-garis tombol-bahaya-teks" type="button">Lupakan printer</button>
+      </div>
+    </div>
+    <div class="modal-kaki"><button class="tombol tombol-utama" type="button" data-tutup="modal-printer">Selesai</button></div>
+  </div>
+</div>
+
+<div id="modal-kas-buka" class="modal" hidden>
+  <form id="form-kas-buka" class="modal-kotak modal-sempit" role="dialog" aria-modal="true" aria-labelledby="kb-judul" novalidate>
+    <div class="modal-kepala"><h3 id="kb-judul" class="kartu-judul">Buka laci kas</h3><button class="tombol-ikon" type="button" data-tutup="modal-kas-buka" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button></div>
+    <div class="modal-isi">
+      <p class="teks-redup teks-kecil">Hitung uang yang ada di laci sebelum mulai melayani. Jumlah ini menjadi modal awal (uang kembalian).</p>
+      <div class="field"><label class="label" for="kb-modal">Modal awal di laci (Rp) *</label><input id="kb-modal" class="input input-besar" type="text" inputmode="numeric" autocomplete="off" required></div>
+      <p id="kb-saran" class="teks-redup teks-kecil" hidden></p>
+      <div class="field"><label class="label" for="kb-catatan">Catatan (opsional)</label><input id="kb-catatan" class="input" type="text" maxlength="200" placeholder="mis. terima dari shift pagi"></div>
+    </div>
+    <div class="modal-kaki"><button class="tombol tombol-garis" type="button" data-tutup="modal-kas-buka">Batal</button><button id="btn-kb-simpan" class="tombol tombol-utama" type="submit">Buka laci</button></div>
+  </form>
+</div>
+
+<div id="modal-kas-mutasi" class="modal" hidden>
+  <form id="form-kas-mutasi" class="modal-kotak modal-sempit" role="dialog" aria-modal="true" aria-labelledby="km-judul" novalidate>
+    <div class="modal-kepala"><h3 id="km-judul" class="kartu-judul">Kas masuk / keluar</h3><button class="tombol-ikon" type="button" data-tutup="modal-kas-mutasi" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button></div>
+    <div class="modal-isi">
+      <div id="km-jenis" class="segmen segmen-penuh">
+        <button type="button" data-jenis="Masuk">Kas masuk</button>
+        <button type="button" data-jenis="Keluar">Kas keluar</button>
+        <button type="button" data-jenis="Setoran">Setoran</button>
+      </div>
+      <p id="km-bantu" class="teks-redup teks-kecil"></p>
+      <div class="field"><label class="label" for="km-jumlah">Jumlah (Rp) *</label><input id="km-jumlah" class="input" type="text" inputmode="numeric" autocomplete="off" required></div>
+      <div class="field"><label class="label" for="km-ket">Keterangan *</label><input id="km-ket" class="input" type="text" maxlength="150" required></div>
+      <div id="km-daftar" class="km-daftar"></div>
+    </div>
+    <div class="modal-kaki"><button class="tombol tombol-garis" type="button" data-tutup="modal-kas-mutasi">Tutup</button><button id="btn-km-simpan" class="tombol tombol-utama" type="submit">Simpan</button></div>
+  </form>
+</div>
+
+<div id="modal-kas-tutup" class="modal" hidden>
+  <form id="form-kas-tutup" class="modal-kotak" role="dialog" aria-modal="true" aria-labelledby="kt-judul" novalidate>
+    <div class="modal-kepala"><h3 id="kt-judul" class="kartu-judul">Tutup &amp; hitung kas</h3><button class="tombol-ikon" type="button" data-tutup="modal-kas-tutup" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button></div>
+    <div class="modal-isi">
+      <p id="kt-info" class="teks-redup teks-kecil"></p>
+      <span class="label">Jumlah lembar / keping (boleh dikosongkan bila langsung isi total)</span>
+      <div id="kt-pecahan" class="kt-pecahan"></div>
+      <div class="field"><label class="label" for="kt-fisik">Total uang fisik di laci (Rp) *</label><input id="kt-fisik" class="input input-besar" type="text" inputmode="numeric" autocomplete="off" required></div>
+      <div id="kt-banding" class="kt-banding" hidden></div>
+      <p id="kt-pesan" class="catatan-kuning" hidden></p>
+      <div class="field"><label class="label" for="kt-catatan">Catatan <span id="kt-catatan-wajib">(wajib bila ada selisih)</span></label><input id="kt-catatan" class="input" type="text" maxlength="300" placeholder="mis. kembalian kurang Rp 2.000 ke meja 03"></div>
+    </div>
+    <div class="modal-kaki"><button class="tombol tombol-garis" type="button" data-tutup="modal-kas-tutup">Batal</button><button id="btn-kt-simpan" class="tombol tombol-bahaya" type="submit">Tutup laci</button></div>
+  </form>
+</div>
+
 <div id="modal-rekap" class="modal" hidden>
   <div class="modal-kotak modal-sempit" role="dialog" aria-modal="true" aria-labelledby="rk-judul">
     <div class="modal-kepala"><h3 id="rk-judul" class="kartu-judul">Rekap periode</h3><button class="tombol-ikon" type="button" data-tutup="modal-rekap" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button></div>
@@ -1505,7 +1625,7 @@
 </div>
 <!-- ===== AKHIR BLOK: MODAL ===== -->
 
-<script src="js/config.js?v=2026.11.30.4"></script>
-<script src="js/app.js?v=2026.11.30.4"></script>
+<script src="js/config.js?v=2026.11.30.5"></script>
+<script src="js/app.js?v=2026.11.30.5"></script>
 </body>
 </html>

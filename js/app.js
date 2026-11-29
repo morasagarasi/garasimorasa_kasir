@@ -137,6 +137,7 @@ function panggil(fn) {
       if (pesan.indexOf('SESI:') === 0) sesiHabis(pesan.replace('SESI:', '').trim());
       const e = new Error(pesan.replace(/^(SESI|TUTUP|ALASAN|GANTI):\s*/, ''));
       if (pesan.indexOf('GANTI:') === 0) e.ganti = true;
+      if (pesan.indexOf('ALASAN:') === 0) e.alasan = true;
       e.server = true;
       if (pesan.indexOf('TUTUP:') === 0) { e.tutup = true; if (typeof segarkanStatusOps === 'function') setTimeout(segarkanStatusOps, 0); }
       reject(e);
@@ -199,7 +200,7 @@ function isiSelect(el, daftar, kosong, nilai) {
 function formatRupiahInput(el) {
   el.addEventListener('input', function () {
     const n = bacaRupiah(el.value);
-    el.value = n ? n.toLocaleString('id-ID') : '';
+    el.value = n ? n.toLocaleString('id-ID') : (/\d/.test(el.value) ? '0' : '');
   });
 }
 function setRupiah(el, n) { el.value = num(n) ? Math.round(num(n)).toLocaleString('id-ID') : ''; }
@@ -228,6 +229,7 @@ function konfirmasi(o) {
     $('konf-pesan').textContent = o.pesan || '';
     $('btn-konf-ya').textContent = o.ya || 'Ya';
     $('btn-konf-ya').className = 'tombol ' + (o.bahaya === false ? 'tombol-utama' : 'tombol-bahaya');
+    $('btn-konf-batal').textContent = o.tidak || 'Batal';
     $('konf-input-wrap').hidden = !o.input;
     $('konf-input').value = o.input && o.input.nilai ? o.input.nilai : '';
     $('konf-input-label').textContent = o.input ? o.input.label : '';
@@ -1864,12 +1866,14 @@ HALAMAN.m4 = {
         simpanCache();
         $('m4-diterima').value = '';
         self.tampilStruk(H, kembalian);
+        setelahBayarPrinter(H, true);
       } else {
         gantiBaris2(H.lokal ? S.pesananLokal : S.pesananAktif, H);
         if (H.lokal) simpanPesananLokal();
         $('m4-diterima').value = '';
         self.set(H);
         toast('Pembayaran ' + rp(jumlahIni) + ' diterima. Sisa ' + rp(H.sisa) + '.', 'sukses');
+        setelahBayarPrinter(H, false);
       }
       if (navigator.onLine) panggilLatar('pantau').then(terapkanPantau).catch(function () { /* diperbarui otomatis nanti */ });
     }).catch(gagal).finally(function () { tombolMuat(btn, false); });
@@ -1899,8 +1903,11 @@ $('btn-m4-bayar').addEventListener('click', function () { HALAMAN.m4.bayar(); })
 $('btn-struk-cetak').addEventListener('click', function () { if (B.struk) cetakStruk(B.struk, false); });
 $('btn-struk-selesai').addEventListener('click', function () { tutupModal('modal-struk'); buka(boleh('m2') ? 'm2' : 'm4'); });
 
-function buatStruk(L, sementara) {
-  const W = 32, st = S.pengaturan, p = L.pesanan;
+// Struk teks (32 kolom = kertas 58 mm, 48 kolom = 80 mm). mentah = true → baris bertanda gaya untuk printer thermal:
+// awalan \u0001 = judul (tengah, besar, tebal), \u0002 = tebal.
+const GAYA_JUDUL = '\u0001', GAYA_TEBAL = '\u0002';
+function buatStruk(L, sementara, lebar, mentah) {
+  const W = lebar || 32, st = S.pengaturan, p = L.pesanan;
   const kiriKanan = function (a, b) { a = String(a); b = String(b); const sp = W - a.length - b.length; return sp >= 1 ? a + new Array(sp + 1).join(' ') + b : a + '\n' + new Array(Math.max(0, W - b.length) + 1).join(' ') + b; };
   const tengah = function (t) { t = String(t); return t.length >= W ? t : new Array(Math.floor((W - t.length) / 2) + 1).join(' ') + t; };
   const bungkus = function (t, awal) {
@@ -1912,12 +1919,12 @@ function buatStruk(L, sementara) {
   };
   const garis = new Array(W + 1).join('-');
   const o = [];
-  o.push(tengah(String(st.NamaToko || 'Garasi Morasa').toUpperCase()));
+  o.push(GAYA_JUDUL + String(st.NamaToko || 'Garasi Morasa').toUpperCase());
   o.push(tengah('Coffee & Roastery'));
   bungkus(st.Alamat).forEach(function (x) { o.push(tengah(x)); });
   if (st.Telepon) o.push(tengah(st.Telepon));
   o.push(garis);
-  if (sementara) o.push(tengah('TAGIHAN SEMENTARA'));
+  if (sementara) o.push(GAYA_TEBAL + tengah('TAGIHAN SEMENTARA'));
   o.push(kiriKanan('No', L.lokal ? 'Offline' : p.NoPesanan));
   o.push(kiriKanan('Waktu', fmtWaktu(p.WaktuLunas || waktuStr(kini()))));
   if (p.MejaID) o.push(kiriKanan('Meja', S.peta.meja[p.MejaID] ? S.peta.meja[p.MejaID].NomorMeja : '-'));
@@ -1933,21 +1940,322 @@ function buatStruk(L, sementara) {
   o.push(kiriKanan('Subtotal', ribu(p.Subtotal)));
   if (num(p.NilaiDiskon)) o.push(kiriKanan('Diskon', '-' + ribu(p.NilaiDiskon)));
   o.push(kiriKanan(labelPajak(), ribu(p.Pajak)));
-  o.push(kiriKanan('TOTAL', ribu(p.Total)));
+  o.push(GAYA_TEBAL + kiriKanan('TOTAL', ribu(p.Total)));
   (L.pembayaran || []).forEach(function (b) {
     const bagian = String(b.Bagian).replace(' [CONTOH]', '');
     o.push(kiriKanan((LABEL_METODE[b.Metode] || b.Metode) + (bagian !== 'Penuh' ? ' (' + bagian + ')' : ''), ribu(b.Jumlah)));
     if (b.Metode === 'Tunai' && num(b.Kembalian)) o.push(kiriKanan('  Kembali', ribu(b.Kembalian)));
   });
-  if (sementara && num(L.sisa)) o.push(kiriKanan('SISA', ribu(L.sisa)));
+  if (sementara && num(L.sisa)) o.push(GAYA_TEBAL + kiriKanan('SISA', ribu(L.sisa)));
   o.push(garis);
   bungkus(st.CatatanStruk).forEach(function (x) { o.push(tengah(x)); });
-  return o.join('\n');
+  if (mentah) return o;
+  return o.map(function (x) { return x.charAt(0) === GAYA_JUDUL ? tengah(x.slice(1)) : x.charAt(0) === GAYA_TEBAL ? x.slice(1) : x; }).join('\n');
 }
-function cetakStruk(L, sementara) {
+// Baris bergaya → teks biasa (judul diletakkan di tengah) untuk layar & dialog cetak
+function teksPolos(baris, W) {
+  return baris.map(function (x) {
+    const g = x.charAt(0);
+    if (g === GAYA_JUDUL) { const t = x.slice(1); return t.length >= W ? t : new Array(Math.floor((W - t.length) / 2) + 1).join(' ') + t; }
+    return g === GAYA_TEBAL ? x.slice(1) : x;
+  }).join('\n');
+}
+function cetakTeksBrowser(baris) {
+  cetak('<img class="logo-img cetak-logo" src="' + logoSrc() + '" alt=""><div>' + esc(teksPolos(baris, 32)) + '</div>', 'cetak-struk');
+}
+function cetakStrukBrowser(L, sementara) {
   cetak('<img class="logo-img cetak-logo" src="' + logoSrc() + '" alt=""><div>' + esc(buatStruk(L, sementara)) + '</div>', 'cetak-struk');
 }
+// Cetak struk: ke printer thermal bila diatur (Bluetooth/USB), selain itu lewat dialog cetak browser
+function cetakStruk(L, sementara, bukaLaci) {
+  if (PR.jenis === 'browser') { cetakStrukBrowser(L, sementara); return Promise.resolve(); }
+  return cetakThermal(function (E) {
+    if (bukaLaci) E.laci();
+    if (PR.logo) E.logo();
+    E.baris(buatStruk(L, sementara, lebarKolom(), true));
+    E.potong();
+  }).catch(function (e) {
+    toast('Printer: ' + e.message + ' Struk dibuka lewat dialog cetak.', 'error');
+    cetakStrukBrowser(L, sementara);
+  });
+}
 // ===== AKHIR BLOK: M4_PEMBAYARAN =====
+
+// ===== BLOK: PRINTER =====
+// Printer thermal ESC/POS lewat Bluetooth (Chrome Android/PC) atau USB (Chrome/Edge PC).
+// Pengaturan disimpan per perangkat (localStorage), karena tiap perangkat kasir punya printernya sendiri.
+const PR = Object.assign({ jenis: 'browser', lebar: 58, otomatis: false, laci: false, logo: true, nama: '', btId: '' }, simpanLokal.ambil('gm_printer', {}));
+PR.kar = null; PR.alat = null; PR.usb = null; PR.ep = 0; PR.potongan = 0; PR.logoBytes = null;
+function simpanPrinter() {
+  simpanLokal.taruh('gm_printer', { jenis: PR.jenis, lebar: PR.lebar, otomatis: PR.otomatis, laci: PR.laci, logo: PR.logo, nama: PR.nama, btId: PR.btId });
+}
+function lebarKolom() { return Number(PR.lebar) === 80 ? 48 : 32; }
+function jeda(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+// Layanan Bluetooth yang umum dipakai printer thermal murah (58/80 mm)
+const BT_LAYANAN = ['000018f0-0000-1000-8000-00805f9b34fb', 'e7810a71-73ae-499d-8c15-faa9aef0c3f2', '49535343-fe7d-4ae5-8fa9-9fafd205e455',
+  '0000ff00-0000-1000-8000-00805f9b34fb', '0000fee7-0000-1000-8000-00805f9b34fb', '0000ae30-0000-1000-8000-00805f9b34fb', '0000ffe0-0000-1000-8000-00805f9b34fb'];
+function dukungBT() { return !!(navigator.bluetooth && navigator.bluetooth.requestDevice); }
+function dukungUSB() { return !!(navigator.usb && navigator.usb.requestDevice); }
+function printerTerhubung() {
+  if (PR.jenis === 'bluetooth') return !!(PR.kar && PR.alat && PR.alat.gatt && PR.alat.gatt.connected);
+  if (PR.jenis === 'usb') return !!(PR.usb && PR.usb.opened);
+  return true;
+}
+
+// ---------- Penyusun perintah ESC/POS ----------
+function PenyusunEsc() {
+  const b = [];
+  const dorong = function (arr) { for (let i = 0; i < arr.length; i++) b.push(arr[i] & 255); };
+  // Huruf di luar ASCII diganti padanannya (printer memakai tabel karakter dasar)
+  const ascii = function (t) {
+    return String(t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[–—]/g, '-').replace(/[·•]/g, '-').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/×/g, 'x').replace(/[^\x20-\x7E\n]/g, '?');
+  };
+  const teks = function (t) { const s = ascii(t); for (let i = 0; i < s.length; i++) b.push(s.charCodeAt(i)); };
+  dorong([0x1B, 0x40]);                // ESC @  reset
+  dorong([0x1B, 0x74, 0x00]);          // tabel karakter PC437
+  return {
+    bytes: function () { return new Uint8Array(b); },
+    teks: teks,
+    rata: function (n) { dorong([0x1B, 0x61, n]); },                  // 0 kiri, 1 tengah
+    tebal: function (y) { dorong([0x1B, 0x45, y ? 1 : 0]); },
+    ukuran: function (n) { dorong([0x1D, 0x21, n]); },               // 0x00 normal, 0x01 tinggi ganda, 0x11 lebar+tinggi ganda
+    baris: function (daftar) {
+      const W = lebarKolom();
+      daftar.forEach(function (x) {
+        const g = x.charAt(0);
+        if (g === GAYA_JUDUL) {
+          const nama = x.slice(1);
+          this.rata(1); this.tebal(true); this.ukuran(nama.length * 2 <= W ? 0x11 : 0x01); teks(nama + '\n'); this.ukuran(0); this.tebal(false); this.rata(0);
+        } else if (g === GAYA_TEBAL) {
+          this.tebal(true); this.ukuran(0x01); teks(x.slice(1) + '\n'); this.ukuran(0); this.tebal(false);
+        } else teks(x + '\n');
+      }, this);
+    },
+    logo: function () { const l = PR.logoBytes; if (!l) return; this.rata(1); dorong(l); this.rata(0); teks('\n'); },
+    laci: function () { dorong([0x1B, 0x70, 0x00, 0x19, 0xFA]); },    // ESC p: pulsa ke laci uang (RJ11)
+    potong: function () { teks('\n\n\n'); dorong([0x1D, 0x56, 0x42, 0x00]); }
+  };
+}
+// Logo diubah menjadi gambar hitam-putih (GS v 0) sekali saja per perangkat
+function siapkanLogo() {
+  if (PR.logoBytes || !PR.logo) return Promise.resolve();
+  return new Promise(function (ok) {
+    const img = new Image();
+    img.onload = function () {
+      try {
+        const lebar = Number(PR.lebar) === 80 ? 176 : 128, tinggi = Math.round(img.naturalHeight * lebar / img.naturalWidth);
+        const c = document.createElement('canvas'); c.width = lebar; c.height = tinggi;
+        const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, lebar, tinggi); x.drawImage(img, 0, 0, lebar, tinggi);
+        const px = x.getImageData(0, 0, lebar, tinggi).data, perBaris = lebar / 8, data = [0x1D, 0x76, 0x30, 0x00, perBaris & 255, perBaris >> 8, tinggi & 255, tinggi >> 8];
+        for (let y = 0; y < tinggi; y++) for (let k = 0; k < perBaris; k++) {
+          let v = 0;
+          for (let bit = 0; bit < 8; bit++) { const i = (y * lebar + k * 8 + bit) * 4; if (px[i] * 0.3 + px[i + 1] * 0.59 + px[i + 2] * 0.11 < 140) v |= 0x80 >> bit; }
+          data.push(v);
+        }
+        PR.logoBytes = data;
+      } catch (e) { PR.logoBytes = null; }
+      ok();
+    };
+    img.onerror = function () { ok(); };
+    img.src = logoSrc();
+  });
+}
+
+// ---------- Koneksi ----------
+function sambungBT(dev) {
+  PR.alat = dev;
+  if (!dev._gmPantau) { dev._gmPantau = true; dev.addEventListener('gattserverdisconnected', function () { PR.kar = null; renderPrinter(); }); }
+  return dev.gatt.connect().then(function (server) { return server.getPrimaryServices(); }).then(function (layanan) {
+    return layanan.reduce(function (janji, l) {
+      return janji.then(function (ketemu) {
+        if (ketemu) return ketemu;
+        return l.getCharacteristics().then(function (ks) { return ks.filter(function (k) { return k.properties.write || k.properties.writeWithoutResponse; })[0] || null; }).catch(function () { return null; });
+      });
+    }, Promise.resolve(null));
+  }).then(function (k) {
+    if (!k) throw new Error('Printer tidak dikenali. Pastikan ini printer thermal Bluetooth (ESC/POS).');
+    PR.kar = k; PR.potongan = 0; PR.nama = dev.name || 'Printer Bluetooth'; PR.btId = dev.id; simpanPrinter();
+  });
+}
+function cariUSBKeluar(dev) {
+  const conf = dev.configuration;
+  for (let i = 0; conf && i < conf.interfaces.length; i++) {
+    const alt = conf.interfaces[i].alternate;
+    const ep = (alt.endpoints || []).filter(function (e) { return e.direction === 'out' && e.type === 'bulk'; })[0];
+    if (ep) return { intf: conf.interfaces[i].interfaceNumber, ep: ep.endpointNumber };
+  }
+  return null;
+}
+function sambungUSB(dev) {
+  return dev.open().then(function () { return dev.configuration ? null : dev.selectConfiguration(1); }).then(function () {
+    const t = cariUSBKeluar(dev);
+    if (!t) throw new Error('Perangkat USB ini bukan printer struk.');
+    return dev.claimInterface(t.intf).then(function () { PR.usb = dev; PR.ep = t.ep; PR.nama = dev.productName || 'Printer USB'; simpanPrinter(); });
+  }).catch(function (e) {
+    if (/access denied|claim/i.test(e.message)) throw new Error('Printer sedang dipakai driver Windows. Gunakan "Dialog cetak", atau ganti driver printer ke WinUSB (Zadig).');
+    throw e;
+  });
+}
+// minta = true → tampilkan daftar perangkat (harus dari ketukan tombol). false → sambung ulang ke printer yang pernah dipilih.
+function hubungkanPrinter(minta) {
+  if (PR.jenis === 'bluetooth') {
+    if (!dukungBT()) return Promise.reject(new Error('Browser ini tidak mendukung Bluetooth. Pakai Chrome di Android/PC, atau pilih Dialog cetak.'));
+    if (minta) return navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: BT_LAYANAN }).then(sambungBT);
+    if (PR.alat) return sambungBT(PR.alat);
+    if (!navigator.bluetooth.getDevices) return Promise.reject(new Error('Printer belum terhubung. Buka Printer struk lalu tekan Hubungkan printer.'));
+    return navigator.bluetooth.getDevices().then(function (ds) {
+      const d = ds.filter(function (x) { return x.id === PR.btId; })[0];
+      if (!d) throw new Error('Printer belum terhubung. Buka Printer struk lalu tekan Hubungkan printer.');
+      return sambungBT(d);
+    });
+  }
+  if (PR.jenis === 'usb') {
+    if (!dukungUSB()) return Promise.reject(new Error('Browser ini tidak mendukung USB. Pakai Chrome/Edge di PC, atau pilih Dialog cetak.'));
+    if (minta) return navigator.usb.requestDevice({ filters: [] }).then(sambungUSB);
+    return navigator.usb.getDevices().then(function (ds) {
+      if (!ds.length) throw new Error('Printer belum terhubung. Buka Printer struk lalu tekan Hubungkan printer.');
+      return sambungUSB(ds[0]);
+    });
+  }
+  return Promise.resolve();
+}
+function kirimKePrinter(data) {
+  if (PR.jenis === 'usb') {
+    let i = 0;
+    const lanjut = function () {
+      if (i >= data.length) return Promise.resolve();
+      const p = data.slice(i, i + 4096); i += p.length;
+      return PR.usb.transferOut(PR.ep, p).then(lanjut);
+    };
+    return lanjut();
+  }
+  const k = PR.kar, tanpaBalas = k.properties.writeWithoutResponse && k.writeValueWithoutResponse;
+  let ukuran = PR.potongan || 180, i = 0;
+  const tulis = function (p) { return tanpaBalas ? k.writeValueWithoutResponse(p) : (k.writeValueWithResponse ? k.writeValueWithResponse(p) : k.writeValue(p)); };
+  const lanjut = function () {
+    if (i >= data.length) return Promise.resolve();
+    const p = data.slice(i, i + ukuran);
+    return tulis(p).then(function () { i += p.length; PR.potongan = ukuran; return jeda(tanpaBalas ? 25 : 0); }).then(lanjut, function (e) {
+      if (ukuran > 20) { ukuran = 20; return lanjut(); }   // printer dengan paket kecil (MTU 23)
+      throw e;
+    });
+  };
+  return lanjut();
+}
+let antreanCetak = Promise.resolve();
+function cetakThermal(susun) {
+  const kerja = antreanCetak.then(function () {
+    return (printerTerhubung() ? Promise.resolve() : hubungkanPrinter(false)).then(siapkanLogo).then(function () {
+      const E = PenyusunEsc();
+      susun(E);
+      return kirimKePrinter(E.bytes());
+    });
+  }).catch(function (e) {
+    renderPrinter();
+    const pesan = e && e.message ? e.message : String(e);
+    throw new Error(/NotFound|cancel/i.test(e && e.name) ? 'Pemilihan printer dibatalkan.' : pesan.replace(/\.?$/, '.'));
+  });
+  antreanCetak = kerja.catch(function () { /* antrean berikutnya tetap jalan */ });
+  return kerja;
+}
+// Cetak teks bebas (rekap tutup cafe, laporan kas) ke printer thermal
+function cetakBarisThermal(baris) {
+  return cetakThermal(function (E) { if (PR.logo) E.logo(); E.baris(baris); E.potong(); });
+}
+function bukaLaciUang() {
+  if (!PR.laci || PR.jenis === 'browser') return;
+  cetakThermal(function (E) { E.laci(); }).catch(function (e) { toast('Laci uang: ' + e.message, 'error'); });
+}
+// Sesudah pembayaran: buka laci (tunai) + cetak struk otomatis (lunas) dalam satu kiriman
+function setelahBayarPrinter(H, lunas) {
+  const tunai = H && H.pembayaranBaru && H.pembayaranBaru.Metode === 'Tunai';
+  const laci = tunai && PR.laci && PR.jenis !== 'browser';
+  if (lunas && PR.otomatis) { cetakStruk(H, false, laci); return; }
+  if (laci) bukaLaciUang();
+}
+
+// ---------- Tampilan pengaturan printer ----------
+function renderPrinter() {
+  const tp = $('teks-printer');
+  if (tp) {
+    const ok = PR.jenis !== 'browser' && printerTerhubung();
+    tp.textContent = PR.jenis === 'browser' ? 'Printer' : ok ? PR.nama : 'Printer putus';
+    $('btn-printer').classList.toggle('printer-siap', ok);
+  }
+  if (!$('modal-printer')) return;
+  $$('#pr-jenis button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-jenis') === PR.jenis); });
+  $$('#pr-lebar button').forEach(function (b) { b.classList.toggle('aktif', Number(b.getAttribute('data-lebar')) === Number(PR.lebar)); });
+  $('pr-otomatis').checked = !!PR.otomatis;
+  $('pr-laci').checked = !!PR.laci;
+  $('pr-logo').checked = !!PR.logo;
+  const thermal = PR.jenis !== 'browser';
+  $('pr-laci-wrap').hidden = !thermal;
+  $('pr-logo-wrap').hidden = !thermal;
+  $('btn-pr-hubung').hidden = !thermal;
+  $('btn-pr-laci').hidden = !thermal;
+  $('btn-pr-putus').hidden = !thermal || !PR.nama;
+  const st = $('pr-status');
+  const nyambung = thermal && printerTerhubung();
+  st.className = 'pr-status' + (!thermal || nyambung ? ' pr-siap' : PR.nama ? ' pr-putus' : '');
+  st.textContent = !thermal ? 'Struk dicetak lewat dialog cetak browser (printer apa pun yang terpasang di perangkat).'
+    : nyambung ? 'Terhubung ke ' + PR.nama + '.'
+    : PR.nama ? PR.nama + ' belum tersambung. Sambung ulang otomatis saat mencetak, atau tekan Hubungkan printer.'
+    : 'Belum ada printer. Nyalakan printer, lalu tekan Hubungkan printer.';
+  $('btn-pr-hubung').lastChild.textContent = nyambung ? 'Ganti printer' : 'Hubungkan printer';
+  $('pr-catatan').textContent = PR.jenis === 'bluetooth'
+    ? (dukungBT() ? 'Untuk printer thermal Bluetooth 58/80 mm (ESC/POS). Nyalakan Bluetooth & lokasi di HP. iPhone/iPad tidak didukung: pakai Dialog cetak.' : 'Browser ini tidak mendukung Bluetooth. Pakai Chrome di Android atau PC (Windows/Mac).')
+    : PR.jenis === 'usb'
+      ? (dukungUSB() ? 'Untuk printer struk USB di PC (Chrome/Edge). Bila printer sudah memakai driver Windows, pilih Dialog cetak saja.' : 'Browser ini tidak mendukung USB. Pakai Chrome/Edge di PC.')
+      : 'Bisa untuk semua perangkat. Pilih printer & ukuran kertas di jendela cetak yang muncul.';
+}
+function bukaPrinter() { renderPrinter(); bukaModal('modal-printer'); }
+$('btn-printer').addEventListener('click', bukaPrinter);
+$('btn-printer-hp').addEventListener('click', function () { $('sheet-lainnya').hidden = true; bukaPrinter(); });
+$('pr-jenis').addEventListener('click', function (e) {
+  const b = e.target.closest('[data-jenis]');
+  if (!b || b.getAttribute('data-jenis') === PR.jenis) return;
+  PR.jenis = b.getAttribute('data-jenis'); PR.kar = null; PR.alat = null; PR.usb = null; PR.nama = ''; PR.btId = '';
+  simpanPrinter(); renderPrinter();
+});
+$('pr-lebar').addEventListener('click', function (e) {
+  const b = e.target.closest('[data-lebar]');
+  if (!b) return;
+  PR.lebar = Number(b.getAttribute('data-lebar')); PR.logoBytes = null; simpanPrinter(); renderPrinter();
+});
+['otomatis', 'laci', 'logo'].forEach(function (k) {
+  $('pr-' + k).addEventListener('change', function () { PR[k] = this.checked; if (k === 'logo') PR.logoBytes = null; simpanPrinter(); });
+});
+$('btn-pr-hubung').addEventListener('click', function () {
+  const btn = this;
+  tombolMuat(btn, true);
+  PR.logoBytes = null;
+  hubungkanPrinter(true).then(function () { toast('Printer ' + PR.nama + ' terhubung.', 'sukses'); }).catch(function (e) {
+    if (e && /NotFound|Abort/.test(e.name) && /cancel|chosen|selected|No device/i.test(e.message)) return;
+    toast(e.message, 'error');
+  }).finally(function () { tombolMuat(btn, false); renderPrinter(); });
+});
+$('btn-pr-tes').addEventListener('click', function () {
+  const W = lebarKolom(), garis = new Array(W + 1).join('-');
+  const tengah = function (t) { return new Array(Math.max(0, Math.floor((W - t.length) / 2)) + 1).join(' ') + t; };
+  const baris = [GAYA_JUDUL + String(S.pengaturan.NamaToko || 'Garasi Morasa').toUpperCase(), tengah('Coffee & Roastery'), garis, 'Tes printer berhasil.',
+    'Lebar kertas ' + PR.lebar + ' mm (' + W + ' kolom)', fmtWaktu(waktuStr(kini())) + ' WIT', garis, GAYA_TEBAL + 'TOTAL' + new Array(W - 13).join(' ') + 'Rp 12.345'];
+  if (PR.jenis === 'browser') { cetakTeksBrowser(baris); return; }
+  const btn = this;
+  tombolMuat(btn, true);
+  cetakBarisThermal(baris).then(function () { toast('Tes cetak dikirim ke ' + PR.nama + '.', 'sukses'); }).catch(function (e) { toast(e.message, 'error'); })
+    .finally(function () { tombolMuat(btn, false); renderPrinter(); });
+});
+$('btn-pr-laci').addEventListener('click', function () {
+  cetakThermal(function (E) { E.laci(); }).then(function () { toast('Perintah buka laci dikirim.', 'sukses'); }).catch(function (e) { toast(e.message, 'error'); });
+});
+$('btn-pr-putus').addEventListener('click', function () {
+  try { if (PR.alat && PR.alat.gatt && PR.alat.gatt.connected) PR.alat.gatt.disconnect(); if (PR.usb && PR.usb.opened) PR.usb.close(); } catch (e) { /* abaikan */ }
+  PR.kar = null; PR.alat = null; PR.usb = null; PR.nama = ''; PR.btId = '';
+  simpanPrinter(); renderPrinter();
+  toast('Printer dilupakan dari perangkat ini.', 'info');
+});
+// ===== AKHIR BLOK: PRINTER =====
+
 
 
 // ===== BLOK: M5_DAPUR =====
@@ -3050,7 +3358,7 @@ HALAMAN.m10 = {
     try { $('m10-periode').title = new Date(PK.bulan + '-01T00:00:00').toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }); } catch (e) { $('m10-periode').title = PK.bulan; }
     daftarMeter($('m10-kategori'), d.perKategori);
     $('tbody-pengeluaran').innerHTML = d.daftar.length ? d.daftar.map(function (x) {
-      return '<tr>' + td('Tanggal', esc(fmtTanggal(x.Tanggal))) + td('Kategori', esc(x.Kategori)) + td('Keterangan', esc(String(x.Keterangan || '-').replace(' [CONTOH]', ''))) +
+      return '<tr>' + td('Tanggal', esc(fmtTanggal(x.Tanggal))) + td('Kategori', esc(x.Kategori) + (x.DariLaci ? '<span class="badge badge-kuning badge-laci">dari laci</span>' : '')) + td('Keterangan', esc(String(x.Keterangan || '-').replace(' [CONTOH]', ''))) +
         td('Jumlah', esc(ribu(x.Jumlah)), 'teks-kanan') + td('Oleh', esc(x.Pengguna)) +
         td('', admin && !x.lokal ? '<span class="aksi-baris">' + tombolAksi('ubah-pk', x.ID, 'i-edit', 'Ubah') + tombolAksi('hapus-pk', x.ID, 'i-hapus', 'Hapus') + '</span>' : (x.lokal ? '<span class="badge badge-kuning">menunggu kirim</span>' : '')) + '</tr>';
     }).join('') : '<tr><td colspan="6" class="kosong">Belum ada pengeluaran bulan ini.</td></tr>';
@@ -3065,6 +3373,8 @@ HALAMAN.m10 = {
     $('pk-tanggal').value = x ? x.Tanggal : hariIni();
     setRupiah($('pk-jumlah'), x ? x.Jumlah : '');
     $('pk-ket').value = x ? x.Keterangan : '';
+    $('pk-laci').checked = false;
+    $('pk-laci-wrap').hidden = !!x || !(S.ops && S.ops.kas);
     bukaModal('modal-pengeluaran');
   }
 };
@@ -3085,6 +3395,7 @@ $('form-pengeluaran').addEventListener('submit', function (e) {
   const j = bacaRupiah($('pk-jumlah').value);
   if (j < 1) return tandaiSalah($('pk-jumlah'), 'Isi jumlah pengeluaran.');
   const data = { kodeOp: uuid(), ID: $('pk-id').value, Tanggal: $('pk-tanggal').value, Kategori: $('pk-kategori').value, Jumlah: j, Keterangan: $('pk-ket').value.trim() };
+  if (!data.ID && !$('pk-laci-wrap').hidden && $('pk-laci').checked) data.dariLaci = true;
   tombolMuat($('btn-pk-simpan'), true);
   const kirim = data.ID ? panggil('simpanPengeluaran', data) : antreAtauKirim('simpanPengeluaran', data, 'Pengeluaran ' + rp(j), function () {
     if (PK.data && data.Tanggal.slice(0, 7) === PK.bulan) {
@@ -3659,6 +3970,7 @@ function aksiTutupCafe(btn) {
     judul: 'Tutup operasional cafe?',
     pesan: 'Apakah Anda yakin ingin menutup operasional cafe? Tindakan ini akan mengakhiri periode operasional dan membuat rekapitulasi transaksi.' +
       (terbuka ? ' Masih ada ' + terbuka + ' pesanan belum dibayar; pembayarannya nanti masuk ke periode berikutnya.' : '') +
+      (o.kas ? ' Laci kas ' + o.kas.NoSesi + ' masih terbuka: sebaiknya tutup & hitung kas dulu agar selisih tercatat.' : '') +
       ' Bila masih ada tamu sebelum tutup buku 00.01 WIT, cafe bisa dibuka kembali dan transaksinya tetap tercatat di hari ini.',
     ya: 'Tutup Cafe'
   }).then(function (ya) {
@@ -3683,11 +3995,32 @@ function tampilRekap(r) {
     baris('Pembayaran diterima', rp(r.pembayaran)) + metode + baris('Pengeluaran', rp(r.pengeluaran)) +
     (r.pesananTerbuka ? '<p class="catatan-kuning">' + r.pesananTerbuka + ' pesanan masih terbuka saat ditutup.</p>' : '');
   OPS.rekapCetak = r;
+  OPS.cetakTeks = null;
   bukaModal('modal-rekap');
+}
+function barisRekapPeriode(r, W) {
+  const kk = function (a, b) { a = String(a); b = String(b); const sp = W - a.length - b.length; return sp >= 1 ? a + new Array(sp + 1).join(' ') + b : a + '\n' + b; };
+  const garis = new Array(W + 1).join('-');
+  const o = [GAYA_JUDUL + String(S.pengaturan.NamaToko || 'Garasi Morasa').toUpperCase(), GAYA_TEBAL + 'REKAP ' + (r.NoPeriode || 'PERIODE'), garis,
+    kk('Buka', fmtWaktu(r.Mulai)), kk('Tutup', r.Selesai ? fmtWaktu(r.Selesai) : 'sekarang'), kk('Durasi', fmtDurasiMenit(r.DurasiMenit)), garis,
+    kk('Transaksi lunas', ribu(r.transaksi)), kk('Omzet', ribu(r.omzet)), kk('Pajak', ribu(r.pajak)), kk('Modal (HPP)', ribu(r.hpp)), GAYA_TEBAL + kk('Laba kotor', ribu(r.labaKotor)), garis,
+    kk('Pembayaran', ribu(r.pembayaran))];
+  Object.keys(r.perMetode || {}).forEach(function (k) { o.push(kk('  ' + (LABEL_METODE[k] || k), ribu(r.perMetode[k]))); });
+  o.push(kk('Pengeluaran', ribu(r.pengeluaran)));
+  if (r.pesananTerbuka) o.push(garis, r.pesananTerbuka + ' pesanan masih terbuka.');
+  return o;
 }
 $('btn-rk-cetak').addEventListener('click', function () {
   const r = OPS.rekapCetak;
-  if (!r) return;
+  if (PR.jenis !== 'browser' && (r || OPS.cetakTeks)) {
+    const baris = r ? barisRekapPeriode(r, lebarKolom()) : OPS.cetakTeks(lebarKolom());
+    cetakBarisThermal(baris).then(function () { toast('Dikirim ke printer.', 'sukses'); }).catch(function (e) { toast('Printer: ' + e.message, 'error'); });
+    return;
+  }
+  if (!r) {
+    if (OPS.cetakTeks) cetakTeksBrowser(OPS.cetakTeks(32));
+    return;
+  }
   cetak('<div class="cl-kepala"><img class="cl-logo" src="' + logoSrc() + '" alt=""><div><strong>' + esc(S.pengaturan.NamaToko || 'Garasi Morasa') + '</strong><span>Coffee &amp; Roastery</span></div></div>' +
     '<h1 class="cl-judul">Rekap ' + esc(r.NoPeriode || 'periode') + '</h1>' + $('rk-isi').innerHTML, 'cetak-a4 cetak-laporan');
 });
@@ -3705,7 +4038,19 @@ function aksiShift(btn) {
     }).catch(gagalOps).finally(function () { tombolMuat(btn, false); });
     return;
   }
-  konfirmasi({ judul: 'Selesaikan shift?', pesan: 'Durasi kerja ' + fmtDurasiMenit(detikSejak(o.shift.Mulai) / 60) + ' akan disimpan atas nama ' + S.pengguna.nama + '.', ya: 'Selesai Shift', bahaya: false }).then(function (ya) {
+  const laciSaya = o.kas && o.kas.DibukaOlehID === S.pengguna.id;
+  const cekLaci = laciSaya ? konfirmasi({ judul: 'Laci kas masih terbuka', pesan: 'Laci kas ' + o.kas.NoSesi + ' yang Anda buka belum ditutup. Sebaiknya hitung & tutup kas dulu sebelum selesai shift, agar selisih (bila ada) tercatat atas shift Anda.', ya: 'Hitung kas dulu', tidak: 'Lanjut tanpa hitung', bahaya: false })
+    : Promise.resolve(null);
+  cekLaci.then(function (hitung) {
+    if (hitung) {
+      tutupModal('modal-shift');
+      const lanjut = function () { if (KS.data && KS.data.aktif) bukaTutupKas(); };
+      if (S.menu !== 'm14') buka('m14');
+      muatKas().then(lanjut);
+      return null;
+    }
+    return konfirmasi({ judul: 'Selesaikan shift?', pesan: 'Durasi kerja ' + fmtDurasiMenit(detikSejak(o.shift.Mulai) / 60) + ' akan disimpan atas nama ' + S.pengguna.nama + '.', ya: 'Selesai Shift', bahaya: false });
+  }).then(function (ya) {
     if (!ya) return;
     tombolMuat(btn, true);
     panggil('selesaiShift', { kodeOp: uuid(), catatan: $('modal-shift').hidden ? '' : $('shift-catatan').value.trim() }).then(function (st) {
@@ -3731,6 +4076,225 @@ $('btn-shift').addEventListener('click', bukaModalShift);
 $('btn-shift-aksi').addEventListener('click', function () { aksiShift(this); });
 $('status-cafe').addEventListener('click', function () { buka('m14'); });
 $('btn-banner-buka').addEventListener('click', function () { aksiBukaCafe(this); });
+
+// ---------- Kas laci: rekonsiliasi kas per shift ----------
+// Satu laci kas per cafe: dibuka dengan modal awal, ditutup dengan menghitung uang fisik → selisih tercatat.
+// Kasir menghitung tanpa melihat angka "seharusnya" (hitung buta); Admin/Owner melihat semua angka.
+const KS = { data: null, jenis: 'Keluar' };
+const PECAHAN = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 200, 100];
+function bolehKas() { return !!S.pengguna && boleh('m4') && S.pengguna.role !== 'Dapur'; }
+function muatKas() {
+  if (!bolehKas() || !navigator.onLine) return Promise.resolve();
+  return panggil('statusKas').then(function (d) { KS.data = d; renderKas(); }).catch(function () { /* dicoba lagi saat halaman dibuka */ });
+}
+function kelasSelisih(n) { return n > 0 ? 'selisih-plus' : n < 0 ? 'selisih-minus' : 'selisih-nol'; }
+function teksSelisih(n) { return n === 0 ? 'Pas' : (n > 0 ? '+' : '−') + rp(Math.abs(n)).replace('Rp ', 'Rp '); }
+function renderKas() {
+  const el = $('ops-kas');
+  if (!el) return;
+  el.hidden = !bolehKas();
+  if (el.hidden) return;
+  const d = KS.data, a = d && d.aktif;
+  const kr = function (k, v, kelas) { return '<div class="kr' + (kelas ? ' ' + kelas : '') + '"><span>' + esc(k) + '</span><strong>' + esc(v) + '</strong></div>'; };
+  $('ops-kas-badge').className = 'badge ' + (a ? 'badge-st-terisi' : 'badge-st-kosong');
+  $('ops-kas-badge').textContent = a ? 'Terbuka' : 'Tertutup';
+  $('btn-kas-mutasi').hidden = !a;
+  const btn = $('btn-kas-aksi');
+  btn.className = 'tombol ' + (a ? 'tombol-bahaya' : 'tombol-utama');
+  btn.lastChild.textContent = a ? 'Tutup kas' : 'Buka laci kas';
+  if (!d) { $('ops-kas-angka').textContent = '–'; $('ops-kas-rinci').innerHTML = ''; return; }
+  if (!a) {
+    $('ops-kas-label').textContent = 'Penutupan terakhir';
+    $('ops-kas-angka').textContent = d.terakhir ? rp(d.terakhir.KasFisik) : '–';
+    $('ops-kas-rinci').innerHTML = '';
+    $('ops-kas-info').textContent = d.terakhir ? d.terakhir.NoSesi + ' ditutup ' + fmtTanggal(d.terakhir.Selesai) + ', ' + fmtJamWit(d.terakhir.Selesai) + ' oleh ' + d.terakhir.DitutupOleh + '. Hitung uang di laci, lalu tekan Buka laci kas.'
+      : 'Hitung uang di laci, lalu tekan Buka laci kas di awal shift. Penjualan tunai otomatis dihitung ke laci.';
+    return;
+  }
+  $('ops-kas-label').textContent = a.Lengkap ? 'Kas seharusnya di laci' : 'Modal awal';
+  $('ops-kas-angka').textContent = rp(a.Lengkap ? a.KasSeharusnya : a.ModalAwal);
+  let h = a.Lengkap ? kr('Modal awal', rp(a.ModalAwal)) + kr('Penjualan tunai (' + ribu(a.TransaksiTunai) + ' trx)', rp(a.TunaiPenjualan)) + (a.TunaiKasbon ? kr('Pelunasan kasbon tunai', rp(a.TunaiKasbon)) : '')
+    : kr('Transaksi tunai', ribu(a.TransaksiTunai) + ' trx');
+  h += (a.KasMasuk ? kr('Kas masuk', '+' + rp(a.KasMasuk)) : '') + (a.KasKeluar ? kr('Kas keluar', '−' + rp(a.KasKeluar)) : '') + (a.Setoran ? kr('Setoran', '−' + rp(a.Setoran)) : '');
+  $('ops-kas-rinci').innerHTML = h;
+  $('ops-kas-info').textContent = a.NoSesi + ' · dibuka ' + a.DibukaOleh + ' ' + fmtJamWit(a.Mulai) + (a.Lengkap ? '' : ' · angka kas seharusnya terlihat setelah laci ditutup');
+}
+function terapkanKas(d) {
+  KS.data = d;
+  if (S.ops) S.ops.kas = d.aktif ? { ID: d.aktif.ID, NoSesi: d.aktif.NoSesi, DibukaOleh: d.aktif.DibukaOleh, DibukaOlehID: d.aktif.DibukaOlehID, Mulai: d.aktif.Mulai } : null;
+  renderKas();
+}
+// Buka laci
+function bukaFormKas() {
+  const d = KS.data || {};
+  $('form-kas-buka').reset();
+  setRupiah($('kb-modal'), '');
+  const t = d.terakhir;
+  $('kb-saran').hidden = !t;
+  if (t) $('kb-saran').textContent = 'Uang fisik saat laci terakhir ditutup (' + t.NoSesi + '): ' + rp(t.KasFisik) + '. Hitung ulang sebelum mengisi.';
+  bukaModal('modal-kas-buka');
+  setTimeout(function () { $('kb-modal').focus(); }, 80);
+}
+$('form-kas-buka').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if ($('kb-modal').value.trim() === '') return tandaiSalah($('kb-modal'), 'Isi modal awal (isi 0 bila laci kosong).');
+  const btn = $('btn-kb-simpan');
+  tombolMuat(btn, true);
+  panggil('bukaKas', { kodeOp: uuid(), modalAwal: bacaRupiah($('kb-modal').value), catatan: $('kb-catatan').value.trim() }).then(function (d) {
+    terapkanKas(d);
+    tutupModal('modal-kas-buka');
+    toast('Laci kas dibuka dengan modal ' + rp(d.aktif.ModalAwal) + '.', 'sukses');
+    if (S.menu === 'm14') HALAMAN.m14.muat(true);
+  }).catch(gagal).finally(function () { tombolMuat(btn, false); });
+});
+// Kas masuk / keluar / setoran
+const BANTU_KAS = {
+  Masuk: 'Uang ditambahkan ke laci, mis. tambahan uang kecil dari Owner.',
+  Keluar: 'Uang diambil dari laci untuk belanja kecil. Untuk biaya operasional, lebih baik dicatat di menu Pengeluaran dengan centang "Dibayar dari laci kas".',
+  Setoran: 'Uang diserahkan ke Owner atau disetor ke bank, agar laci tidak menyimpan terlalu banyak uang.'
+};
+function renderMutasiKas() {
+  $$('#km-jenis button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-jenis') === KS.jenis); });
+  $('km-bantu').textContent = BANTU_KAS[KS.jenis];
+  const a = KS.data && KS.data.aktif, admin = adminKah();
+  const m = a && a.Mutasi ? a.Mutasi : [];
+  $('km-daftar').innerHTML = m.length ? '<h4>Tercatat di ' + esc(a.NoSesi) + '</h4>' + m.map(function (x) {
+    const tanda = x.Jenis === 'Masuk' ? '+' : '−';
+    return '<div class="km-baris"><span><strong>' + esc(x.Jenis === 'Masuk' ? 'Kas masuk' : x.Jenis === 'Keluar' ? 'Kas keluar' : 'Setoran') + '</strong> · ' + esc(x.Keterangan) +
+      '<small>' + esc(fmtJamWit(x.Waktu)) + ' · ' + esc(x.Oleh) + (x.DariPengeluaran ? ' · dari Pengeluaran' : '') + '</small></span><strong class="angka">' + tanda + esc(rp(x.Jumlah)) + '</strong>' +
+      (admin && !x.DariPengeluaran ? tombolAksi('hapus-mutasi-kas', x.ID, 'i-hapus', 'Hapus catatan kas') : '<span></span>') + '</div>';
+  }).join('') : '';
+}
+function bukaMutasiKas() {
+  $('form-kas-mutasi').reset();
+  setRupiah($('km-jumlah'), '');
+  KS.jenis = 'Keluar';
+  renderMutasiKas();
+  bukaModal('modal-kas-mutasi');
+}
+$('km-jenis').addEventListener('click', function (e) { const b = e.target.closest('[data-jenis]'); if (b) { KS.jenis = b.getAttribute('data-jenis'); renderMutasiKas(); } });
+$('km-daftar').addEventListener('click', function (e) {
+  const b = e.target.closest('[data-aksi="hapus-mutasi-kas"]');
+  if (!b) return;
+  konfirmasi({ judul: 'Hapus catatan kas ini?', pesan: 'Penghapusan tercatat di jejak audit.', ya: 'Hapus', input: { label: 'Alasan menghapus', wajib: true } }).then(function (alasan) {
+    if (!alasan) return;
+    panggil('hapusMutasiKas', b.getAttribute('data-id'), alasan).then(function (d) { terapkanKas(d); renderMutasiKas(); toast('Catatan kas dihapus.', 'sukses'); }).catch(gagal);
+  });
+});
+$('form-kas-mutasi').addEventListener('submit', function (e) {
+  e.preventDefault();
+  const j = bacaRupiah($('km-jumlah').value);
+  if (j < 1) return tandaiSalah($('km-jumlah'), 'Isi jumlah.');
+  if (!$('km-ket').value.trim()) return tandaiSalah($('km-ket'), 'Isi keterangan.');
+  const btn = $('btn-km-simpan');
+  tombolMuat(btn, true);
+  panggil('catatKas', { kodeOp: uuid(), jenis: KS.jenis, jumlah: j, keterangan: $('km-ket').value.trim() }).then(function (d) {
+    terapkanKas(d);
+    toast((KS.jenis === 'Masuk' ? 'Kas masuk ' : KS.jenis === 'Keluar' ? 'Kas keluar ' : 'Setoran ') + rp(j) + ' dicatat.', 'sukses');
+    setRupiah($('km-jumlah'), ''); $('km-ket').value = '';
+    renderMutasiKas();
+  }).catch(gagal).finally(function () { tombolMuat(btn, false); });
+});
+// Tutup & hitung kas
+function totalPecahan() {
+  let t = 0, ada = false;
+  $$('#kt-pecahan input').forEach(function (i) { const n = Math.max(0, Math.floor(num(i.value))); if (n) ada = true; t += n * num(i.getAttribute('data-nilai')); });
+  return ada ? t : null;
+}
+function perbaruiBandingKas() {
+  const a = KS.data && KS.data.aktif;
+  const fisik = $('kt-fisik').value.trim() === '' ? null : bacaRupiah($('kt-fisik').value);
+  if (!a || !a.Lengkap || fisik === null) { $('kt-banding').hidden = true; return; }
+  const sel = fisik - a.KasSeharusnya;
+  $('kt-banding').hidden = false;
+  $('kt-banding').innerHTML = '<div><span>Kas seharusnya</span><strong class="angka">' + esc(rp(a.KasSeharusnya)) + '</strong></div>' +
+    '<div><span>Uang fisik</span><strong class="angka">' + esc(rp(fisik)) + '</strong></div>' +
+    '<div><span>Selisih</span><strong class="angka ' + kelasSelisih(sel) + '">' + esc(teksSelisih(sel)) + '</strong></div>';
+}
+function bukaTutupKas() {
+  const a = KS.data && KS.data.aktif;
+  if (!a) return;
+  $('form-kas-tutup').reset();
+  $('kt-info').textContent = a.NoSesi + ' · dibuka ' + a.DibukaOleh + ', ' + fmtJamWit(a.Mulai) + ' · modal awal ' + rp(a.ModalAwal) + '. Hitung semua uang di laci, lalu isi jumlahnya.';
+  $('kt-pecahan').innerHTML = PECAHAN.map(function (n) {
+    return '<label class="kt-item"><span>' + esc(ribu(n)) + '<small>' + (n >= 2000 ? 'lembar' : n === 1000 ? 'lembar/keping' : 'keping') + '</small></span><input class="input" type="number" min="0" step="1" inputmode="numeric" data-nilai="' + n + '" aria-label="Jumlah ' + esc(rp(n)) + '"></label>';
+  }).join('');
+  setRupiah($('kt-fisik'), '');
+  $('kt-pesan').hidden = true;
+  $('kt-banding').hidden = true;
+  bukaModal('modal-kas-tutup');
+}
+$('kt-pecahan').addEventListener('input', function () {
+  const t = totalPecahan();
+  if (t !== null) setRupiah($('kt-fisik'), t);
+  perbaruiBandingKas();
+});
+$('kt-fisik').addEventListener('input', perbaruiBandingKas);
+$('form-kas-tutup').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if ($('kt-fisik').value.trim() === '') return tandaiSalah($('kt-fisik'), 'Isi total uang fisik di laci.');
+  const fisik = bacaRupiah($('kt-fisik').value);
+  const pecahan = {};
+  $$('#kt-pecahan input').forEach(function (i) { const n = Math.floor(num(i.value)); if (n > 0) pecahan[i.getAttribute('data-nilai')] = n; });
+  const tp = totalPecahan();
+  const btn = $('btn-kt-simpan');
+  tombolMuat(btn, true);
+  $('kt-pesan').hidden = true;
+  panggil('tutupKas', { kodeOp: uuid(), kasFisik: fisik, pecahan: tp === fisik ? pecahan : null, catatan: $('kt-catatan').value.trim() }).then(function (d) {
+    terapkanKas(d);
+    tutupModal('modal-kas-tutup');
+    const sel = d.laporan.Selisih;
+    toast('Laci kas ditutup. ' + (sel === 0 ? 'Uang pas, tidak ada selisih.' : 'Selisih ' + teksSelisih(sel) + '.'), sel === 0 ? 'sukses' : 'info');
+    tampilLaporanKas(d.laporan);
+    if (S.menu === 'm14') HALAMAN.m14.muat(true);
+  }).catch(function (er) {
+    if (er.alasan) {
+      $('kt-pesan').textContent = er.message;
+      $('kt-pesan').hidden = false;
+      tandaiSalah($('kt-catatan'), 'Tulis penjelasan selisih.');
+      return;
+    }
+    gagal(er);
+  }).finally(function () { tombolMuat(btn, false); });
+});
+$('btn-kas-aksi').addEventListener('click', function () { if (KS.data && KS.data.aktif) bukaTutupKas(); else bukaFormKas(); });
+$('btn-kas-mutasi').addEventListener('click', bukaMutasiKas);
+
+// Laporan tutup kas (layar, dialog cetak, atau printer thermal)
+function barisLaporanKas(r, W) {
+  const kk = function (a, b) { a = String(a); b = String(b); const sp = W - a.length - b.length; return sp >= 1 ? a + new Array(sp + 1).join(' ') + b : a + '\n' + b; };
+  const garis = new Array(W + 1).join('-');
+  const o = [GAYA_JUDUL + String(S.pengaturan.NamaToko || 'Garasi Morasa').toUpperCase(), GAYA_TEBAL + 'LAPORAN TUTUP KAS', garis,
+    kk('Sesi', r.NoSesi), kk('Dibuka', fmtWaktu(r.Mulai) + ' ' + r.DibukaOleh), kk('Ditutup', fmtWaktu(r.Selesai) + ' ' + (r.DitutupOleh || '')), garis,
+    kk('Modal awal', ribu(r.ModalAwal)), kk('Penjualan tunai', ribu(r.TunaiPenjualan))];
+  if (r.TunaiKasbon) o.push(kk('Pelunasan kasbon', ribu(r.TunaiKasbon)));
+  if (r.KasMasuk) o.push(kk('Kas masuk', ribu(r.KasMasuk)));
+  if (r.KasKeluar) o.push(kk('Kas keluar', '-' + ribu(r.KasKeluar)));
+  if (r.Setoran) o.push(kk('Setoran', '-' + ribu(r.Setoran)));
+  o.push(garis, GAYA_TEBAL + kk('Seharusnya', ribu(r.KasSeharusnya)), GAYA_TEBAL + kk('Uang fisik', ribu(r.KasFisik)),
+    GAYA_TEBAL + kk('Selisih', r.Selisih === 0 ? '0 (pas)' : (r.Selisih > 0 ? '+' : '-') + ribu(Math.abs(r.Selisih))));
+  if (r.Pecahan && Object.keys(r.Pecahan).length) {
+    o.push(garis, 'Rincian uang:');
+    Object.keys(r.Pecahan).map(Number).sort(function (a, b) { return b - a; }).forEach(function (n) { o.push(kk('  ' + ribu(n) + ' x ' + r.Pecahan[n], ribu(n * r.Pecahan[n]))); });
+  }
+  if (r.Catatan) { o.push(garis); String('Catatan: ' + r.Catatan).match(new RegExp('.{1,' + W + '}', 'g')).forEach(function (x) { o.push(x); }); }
+  o.push(garis, '', 'Kasir:', '', '', '(' + (r.DitutupOleh || '') + ')');
+  return o;
+}
+function tampilLaporanKas(r) {
+  const baris = function (k, v, kelas) { return '<div class="rk-baris' + (kelas ? ' ' + kelas : '') + '"><span>' + esc(k) + '</span><strong class="angka">' + v + '</strong></div>'; };
+  $('rk-judul').textContent = 'Laporan tutup kas ' + r.NoSesi;
+  $('rk-isi').innerHTML = '<p class="teks-redup teks-kecil">Dibuka ' + esc(fmtWaktu(r.Mulai)) + ' WIT oleh ' + esc(r.DibukaOleh) + ' · ditutup ' + esc(fmtWaktu(r.Selesai)) + ' WIT oleh ' + esc(r.DitutupOleh || '') + '</p>' +
+    baris('Modal awal', esc(rp(r.ModalAwal))) + baris('Penjualan tunai', esc(rp(r.TunaiPenjualan))) + (r.TunaiKasbon ? baris('Pelunasan kasbon tunai', esc(rp(r.TunaiKasbon))) : '') +
+    (r.KasMasuk ? baris('Kas masuk', '+' + esc(rp(r.KasMasuk))) : '') + (r.KasKeluar ? baris('Kas keluar', '−' + esc(rp(r.KasKeluar))) : '') + (r.Setoran ? baris('Setoran', '−' + esc(rp(r.Setoran))) : '') +
+    baris('Kas seharusnya', esc(rp(r.KasSeharusnya)), 'rk-tebal') + baris('Uang fisik dihitung', esc(rp(r.KasFisik)), 'rk-tebal') +
+    baris('Selisih', '<span class="' + kelasSelisih(r.Selisih) + '">' + esc(teksSelisih(r.Selisih)) + '</span>', 'rk-tebal') +
+    (r.Catatan ? '<p class="catatan-kuning">Catatan: ' + esc(r.Catatan) + '</p>' : '');
+  OPS.rekapCetak = null;
+  OPS.cetakTeks = function (W) { return barisLaporanKas(r, W); };
+  OPS.cetakJudul = 'Laporan tutup kas ' + r.NoSesi;
+  bukaModal('modal-rekap');
+}
 
 // ---------- Ekspor Excel (.xlsx dibuat langsung di perangkat, tanpa pustaka luar) ----------
 const CRC_TABEL = (function () {
@@ -3826,6 +4390,7 @@ HALAMAN.m14 = {
     this.renderStatus();
     this.aturAkses();
     if (OPS.data) this.render(); else $('ops-kpi').innerHTML = kerangka('stat', 6);
+    renderKas();
     this.muat();
   },
   segarkan: function () { this.muat(true); },
@@ -3833,12 +4398,14 @@ HALAMAN.m14 = {
     const admin = adminKah(), d = OPS.data;
     $$('#ops-tab [data-admin]').forEach(function (b) { b.hidden = !admin; });
     $$('#ops-tab [data-izin]').forEach(function (b) { b.hidden = !(d && d.aturIzin); });
+    $$('#ops-tab [data-kas]').forEach(function (b) { b.hidden = !bolehKas(); });
+    if (OPS.tab === 'kas' && !bolehKas()) OPS.tab = 'ringkasan';
     $('ops-karyawan').hidden = !admin;
     $('btn-ops-shift-manual').hidden = !admin;
     if (!admin && ['riwayat', 'aktivitas', 'izin'].indexOf(OPS.tab) > -1) OPS.tab = 'ringkasan';
     if (OPS.tab === 'izin' && !(d && d.aturIzin)) OPS.tab = 'ringkasan';
     $$('#ops-tab button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-tab') === OPS.tab); });
-    ['ringkasan', 'jam', 'riwayat', 'aktivitas', 'izin'].forEach(function (t) { $('ops-panel-' + t).hidden = t !== OPS.tab; });
+    ['ringkasan', 'jam', 'kas', 'riwayat', 'aktivitas', 'izin'].forEach(function (t) { $('ops-panel-' + t).hidden = t !== OPS.tab; });
   },
   preset: function (p) {
     const h = hariIni();
@@ -3859,6 +4426,7 @@ HALAMAN.m14 = {
       OPS.data = d;
       terapkanOps(d.status);
       if (S.menu === 'm14') self.render();
+      muatKas();
     }).catch(gagal).finally(function () { tombolMuat($('btn-ops-tampil'), false); });
   },
   renderStatus: function () {
@@ -3993,6 +4561,22 @@ HALAMAN.m14 = {
         td('Durasi', esc(fmtDurasiMenit(s.DurasiMenit)), 'teks-kanan') + td('Status', badgeStatusOps(s.Status)) + td('Keterangan', '<span class="teks-kecil">' + esc(s.Catatan || '') + '</span>') +
         td('', admin ? '<span class="aksi-baris">' + tombolAksi('koreksi-shift', s.ID, 'i-edit', 'Koreksi shift') + '</span>' : '') + '</tr>';
     }).join('') : '<tr><td colspan="8" class="kosong">Belum ada shift pada rentang ini.</td></tr>';
+    const kas = d.kas || [];
+    const totalSel = kas.filter(function (x) { return x.Status === 'Selesai'; }).reduce(function (t, x) { return t + num(x.Selisih); }, 0);
+    $('ops-kas-total').innerHTML = kas.length ? kas.length + ' sesi · total selisih <span class="' + kelasSelisih(totalSel) + '">' + esc(teksSelisih(totalSel)) + '</span>' : '';
+    $('tbody-ops-kas').innerHTML = kas.length ? kas.map(function (x) {
+      const aktif = x.Status === 'Aktif', lihat = function (v) { return v === undefined || v === null ? '<span class="teks-redup">tersembunyi</span>' : esc(ribu(v)); };
+      const tunai = x.TunaiPenjualan === undefined ? undefined : num(x.TunaiPenjualan) + num(x.TunaiKasbon) + num(x.KasMasuk);
+      return '<tr>' + td('Tanggal', esc(fmtTanggal(x.Tanggal))) + td('Sesi', '<strong>' + esc(x.NoSesi) + '</strong>' + (aktif ? '<span class="baris-sub">masih terbuka</span>' : '')) +
+        td('Dibuka', esc(fmtJam(x.Mulai)) + '<span class="baris-sub">' + esc(x.DibukaOleh) + '</span>') +
+        td('Ditutup', x.Selesai ? esc(fmtJam(x.Selesai)) + '<span class="baris-sub">' + esc(x.DitutupOleh || '') + '</span>' : '–') +
+        td('Modal awal', esc(ribu(x.ModalAwal)), 'teks-kanan') + td('Tunai masuk', lihat(tunai), 'teks-kanan') +
+        td('Keluar & setoran', esc(ribu(num(x.KasKeluar) + num(x.Setoran))), 'teks-kanan') + td('Seharusnya', lihat(x.KasSeharusnya), 'teks-kanan') +
+        td('Uang fisik', aktif ? '–' : esc(ribu(x.KasFisik)), 'teks-kanan') +
+        td('Selisih', aktif ? '–' : '<span class="' + kelasSelisih(num(x.Selisih)) + '">' + esc(teksSelisih(num(x.Selisih))) + '</span>', 'teks-kanan') +
+        td('Catatan', '<span class="teks-kecil">' + esc(x.Catatan || '') + '</span>') +
+        td('', aktif ? '' : '<span class="aksi-baris">' + tombolAksi('laporan-kas', x.ID, 'i-struk', 'Lihat laporan tutup kas') + '</span>') + '</tr>';
+    }).join('') : '<tr><td colspan="12" class="kosong">Belum ada sesi kas laci pada rentang ini.</td></tr>';
     if (!admin) return;
     $('tbody-ops-periode').innerHTML = d.periode.length ? d.periode.map(function (p) {
       const ket = [p.Catatan, p.LamaBerjalan ? 'Berjalan > 16 jam, kemungkinan lupa ditutup' : ''].filter(Boolean).join(' · ');
@@ -4064,6 +4648,10 @@ HALAMAN.m14 = {
       baris: d.shift.map(function (s) { return [s.NamaPengguna, s.Role, s.Tanggal, s.Mulai, s.Selesai || '', jamA(s.DurasiMenit), s.Status === 'Selesai' ? 'Tervalidasi' : s.Status, s.Catatan || '']; }) },
     { nama: 'Peringkat', kolom: ['Peringkat', 'Nama Karyawan', 'Total Jam Kerja', 'Hari Masuk', 'Jumlah Shift', 'Rata-rata Jam/Shift'],
       baris: d.peringkat.map(function (r, i) { return [i + 1, r.nama, jamA(r.menit), r.hariMasuk, r.shift, jamA(r.rataShift)]; }) }];
+    if ((d.kas || []).length) {
+      lembar.push({ nama: 'Kas Laci', kolom: ['Tanggal', 'Sesi', 'Dibuka', 'Dibuka Oleh', 'Ditutup', 'Ditutup Oleh', 'Modal Awal', 'Penjualan Tunai', 'Pelunasan Kasbon Tunai', 'Kas Masuk', 'Kas Keluar', 'Setoran', 'Kas Seharusnya', 'Uang Fisik', 'Selisih', 'Status', 'Catatan'],
+        baris: d.kas.map(function (x) { const ada = function (v) { return v === undefined || v === null ? '' : num(v); }; return [x.Tanggal, x.NoSesi, x.Mulai, x.DibukaOleh, x.Selesai || '', x.DitutupOleh || '', num(x.ModalAwal), ada(x.TunaiPenjualan), ada(x.TunaiKasbon), num(x.KasMasuk), num(x.KasKeluar), num(x.Setoran), ada(x.KasSeharusnya), x.Status === 'Aktif' ? '' : num(x.KasFisik), x.Status === 'Aktif' ? '' : num(x.Selisih), x.Status === 'Aktif' ? 'Terbuka' : 'Ditutup', x.Catatan || '']; }) });
+    }
     if (d.admin) {
       lembar.push({ nama: 'Buka & Tutup Cafe', kolom: ['Tanggal', 'Periode', 'Jam Buka', 'Dibuka Oleh', 'Jam Tutup', 'Ditutup Oleh', 'Durasi (jam)', 'Status', 'Transaksi', 'Omzet', 'Laba Kotor', 'Pengeluaran', 'Keterangan'],
         baris: d.periode.map(function (p) { const r = p.Rekap || {}; return [p.Tanggal, p.NoPeriode, p.Mulai, p.DibukaOleh, p.Selesai || '', p.DitutupOleh || '', jamA(p.DurasiMenit), p.Status, num(r.transaksi), num(r.omzet), num(r.labaKotor), num(r.pengeluaran), p.Catatan || '']; }) });
@@ -4095,6 +4683,10 @@ HALAMAN.m14 = {
       h += '<h2>Riwayat buka &amp; tutup cafe</h2>' + tabel(['Tanggal', 'Periode', 'Dibuka', 'Ditutup', 'Durasi', 'Omzet', 'Keterangan'],
         d.periode.map(function (p) { return [fmtTanggal(p.Tanggal), p.NoPeriode, fmtJam(p.Mulai) + ' · ' + p.DibukaOleh, p.Selesai ? fmtJam(p.Selesai) + ' · ' + p.DitutupOleh : 'masih buka', fmtDurasiMenit(p.DurasiMenit), p.Rekap ? rp(p.Rekap.omzet) : '–', p.Catatan || '']; }));
     }
+    if ((d.kas || []).length) {
+      h += '<h2>Kas laci</h2>' + tabel(['Tanggal', 'Sesi', 'Dibuka', 'Ditutup', 'Modal awal', 'Seharusnya', 'Uang fisik', 'Selisih', 'Catatan'],
+        d.kas.map(function (x) { const t = x.Status === 'Aktif'; return [fmtTanggal(x.Tanggal), x.NoSesi, fmtJam(x.Mulai) + ' · ' + x.DibukaOleh, t ? 'masih terbuka' : fmtJam(x.Selesai) + ' · ' + (x.DitutupOleh || ''), rp(x.ModalAwal), x.KasSeharusnya === undefined ? '–' : rp(x.KasSeharusnya), t ? '–' : rp(x.KasFisik), t ? '–' : teksSelisih(num(x.Selisih)), x.Catatan || '']; }));
+    }
     h += '<h2>Riwayat kehadiran</h2>' + tabel(['Karyawan', 'Tanggal', 'Mulai', 'Selesai', 'Durasi', 'Status'],
       d.shift.map(function (s) { return [s.NamaPengguna, fmtTanggal(s.Tanggal), fmtJam(s.Mulai), s.Selesai ? fmtJam(s.Selesai) + (s.LewatTengahMalam ? ' (+1)' : '') : '–', fmtDurasiMenit(s.DurasiMenit), s.Status === 'Selesai' ? 'Tervalidasi' : s.Status]; }));
     if (d.admin && d.log.length) {
@@ -4120,6 +4712,10 @@ $('m14').addEventListener('click', function (e) {
   const a = b.getAttribute('data-aksi'), id = b.getAttribute('data-id');
   if (a === 'koreksi-shift') HALAMAN.m14.bukaKoreksi('shift', id);
   if (a === 'koreksi-periode') HALAMAN.m14.bukaKoreksi('periode', id);
+  if (a === 'laporan-kas') {
+    const x = (OPS.data.kas || []).filter(function (k) { return k.ID === id; })[0];
+    if (x) tampilLaporanKas(x);
+  }
   if (a === 'rekap-periode') {
     const p = OPS.data.periode.filter(function (x) { return x.ID === id; })[0];
     if (p) tampilRekap(Object.assign({ NoPeriode: p.NoPeriode, Mulai: p.Mulai, Selesai: p.Selesai, DurasiMenit: p.DurasiMenit }, p.Rekap));
@@ -4517,13 +5113,51 @@ $$('select.input').forEach(pasangPilihan);
 // ===== AKHIR BLOK: PILIHAN_MODERN =====
 
 
+
+// ===== BLOK: PWA =====
+// Aplikasi bisa dipasang di layar utama HP/tablet/PC dan tetap terbuka saat internet mati (lihat sw.js).
+let promptPasang = null;
+function sudahTerpasang() { return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true; }
+function perangkatApple() { return /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function perbaruiTombolPasang() {
+  const tampil = !sudahTerpasang() && (!!promptPasang || perangkatApple());
+  $('btn-pasang').hidden = !tampil;
+  $('btn-pasang-hp').hidden = !tampil;
+}
+function pasangAplikasi() {
+  $('sheet-lainnya').hidden = true;
+  if (promptPasang) {
+    const p = promptPasang;
+    promptPasang = null;
+    p.prompt();
+    (p.userChoice || Promise.resolve({})).then(function (r) { if (r && r.outcome === 'accepted') toast('Aplikasi sedang dipasang di perangkat ini.', 'sukses'); perbaruiTombolPasang(); });
+    return;
+  }
+  konfirmasi({
+    judul: 'Pasang di iPhone/iPad',
+    pesan: 'Buka halaman ini di Safari, ketuk tombol Bagikan (kotak dengan panah ke atas), lalu pilih "Tambah ke Layar Utama". Aplikasi akan muncul sebagai ikon Garasi Morasa.',
+    ya: 'Mengerti', tidak: 'Tutup', bahaya: false
+  });
+}
+window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); promptPasang = e; perbaruiTombolPasang(); });
+window.addEventListener('appinstalled', function () { promptPasang = null; perbaruiTombolPasang(); toast('Aplikasi Garasi Morasa terpasang.', 'sukses'); });
+$('btn-pasang').addEventListener('click', pasangAplikasi);
+$('btn-pasang-hp').addEventListener('click', pasangAplikasi);
+function daftarkanSW() {
+  if (!('serviceWorker' in navigator) || !window.isSecureContext || !/^https?:$/.test(location.protocol)) return;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(function () { /* PWA tidak aktif; aplikasi tetap berjalan normal */ });
+}
+// ===== AKHIR BLOK: PWA =====
+
 // ===== BLOK: MULAI =====
 (function mulai() {
   const logo = logoSrc();
   $$('.logo-img').forEach(function (img) { if (!img.getAttribute('src')) img.setAttribute('src', logo); });
-  ['m4-diterima', 'po-dp', 'plg-batas', 'bp-jumlah', 'mn-harga', 'mn-modal', 'op-harga', 'pk-jumlah'].forEach(function (id) { formatRupiahInput($(id)); });
+  ['m4-diterima', 'po-dp', 'plg-batas', 'bp-jumlah', 'mn-harga', 'mn-modal', 'op-harga', 'pk-jumlah', 'kb-modal', 'km-jumlah', 'kt-fisik'].forEach(function (id) { formatRupiahInput($(id)); });
   const kodeQR = String(new URLSearchParams(location.search).get('menu') || '').replace(/[^A-Za-z0-9-]/g, '').slice(0, 40);
   if (kodeQR) { Publik.mulai(kodeQR); return; }
+  daftarkanSW();
+  perbaruiTombolPasang();
   S.token = sesiLokal.ambil('gm_token');
   if (!S.token) { tampilLogin(''); return; }
   const cache = simpanLokal.ambil('gm_cache', null);
