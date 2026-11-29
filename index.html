@@ -7,11 +7,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=Outfit:wght@500;600;700&display=swap" rel="stylesheet">
+<!-- Content Security Policy: hanya izinkan skrip, gaya, gambar, dan koneksi dari sumber yang dipakai aplikasi -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleusercontent.com https://drive.google.com https://api.qrserver.com; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://cdn.jsdelivr.net; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#F6F5F2">
 <meta name="description" content="Garasi Morasa Coffee & Roastery — kasir, menu digital, dan operasional cafe.">
 <link rel="icon" type="image/png" href="img/logo.png">
 <link rel="apple-touch-icon" href="img/logo.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2026.11.28.2">
 </head>
 <body>
 
@@ -899,6 +902,15 @@
             </div>
           </div>
           <div class="kartu">
+            <h3 class="kartu-judul">Riwayat login</h3>
+            <div class="tabel-wrap">
+              <table class="tabel tabel-tumpuk">
+                <thead><tr><th>Waktu</th><th>Pengguna</th><th>Hasil</th><th>Keterangan</th></tr></thead>
+                <tbody id="tbody-ops-login"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="kartu">
             <h3 class="kartu-judul">Jejak audit (koreksi &amp; perubahan)</h3>
             <div class="tabel-wrap">
               <table class="tabel tabel-tumpuk">
@@ -1022,6 +1034,7 @@
         <button id="btn-password-hp" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-kunci"/></svg>Ganti password</button>
         <button id="btn-keluar-hp" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-keluar"/></svg>Keluar</button>
       </div>
+      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.28.2</p>
     </div>
   </div>
 </div>
@@ -1423,11 +1436,12 @@
   <form id="form-password" class="modal-kotak modal-sempit" role="dialog" aria-modal="true" aria-labelledby="gp-judul" novalidate>
     <div class="modal-kepala"><h3 id="gp-judul" class="kartu-judul">Ganti password</h3><button class="tombol-ikon" type="button" data-tutup="modal-password" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button></div>
     <div class="modal-isi">
-      <div class="field"><label class="label" for="gp-lama">Password lama</label><input id="gp-lama" class="input" type="password" autocomplete="current-password" required></div>
-      <div class="field"><label class="label" for="gp-baru">Password baru (min. 6 karakter)</label><input id="gp-baru" class="input" type="password" autocomplete="new-password" required></div>
+      <p id="gp-info" class="catatan-kuning" hidden>Demi keamanan, ganti password bawaan/sementara sebelum melanjutkan. Password baru minimal 8 karakter dan berisi huruf serta angka.</p>
+      <div class="field"><label class="label" for="gp-lama">Password lama / sementara</label><input id="gp-lama" class="input" type="password" autocomplete="current-password" required></div>
+      <div class="field"><label class="label" for="gp-baru">Password baru (min. 8 karakter, huruf &amp; angka)</label><input id="gp-baru" class="input" type="password" autocomplete="new-password" required></div>
       <div class="field"><label class="label" for="gp-ulang">Ulangi password baru</label><input id="gp-ulang" class="input" type="password" autocomplete="new-password" required></div>
     </div>
-    <div class="modal-kaki"><button class="tombol tombol-garis" type="button" data-tutup="modal-password">Batal</button><button id="btn-gp-simpan" class="tombol tombol-utama" type="submit">Simpan</button></div>
+    <div class="modal-kaki"><button id="btn-gp-keluar" class="tombol tombol-garis" type="button">Keluar</button><button class="tombol tombol-garis" type="button" data-tutup="modal-password">Batal</button><button id="btn-gp-simpan" class="tombol tombol-utama" type="submit">Simpan</button></div>
   </form>
 </div>
 
@@ -1490,7 +1504,7 @@
 </div>
 <!-- ===== AKHIR BLOK: MODAL ===== -->
 
-<script src="js/config.js"></script>
-<script src="js/app.js"></script>
+<script src="js/config.js?v=2026.11.28.2"></script>
+<script src="js/app.js?v=2026.11.28.2"></script>
 </body>
 </html>

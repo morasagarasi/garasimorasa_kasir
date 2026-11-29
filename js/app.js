@@ -127,7 +127,8 @@ function panggil(fn) {
       if (r.ok) { resolve(r.data); return; }
       const pesan = String(r.pesan || 'Terjadi kesalahan.');
       if (pesan.indexOf('SESI:') === 0) sesiHabis(pesan.replace('SESI:', '').trim());
-      const e = new Error(pesan.replace(/^(SESI|TUTUP|ALASAN):\s*/, ''));
+      const e = new Error(pesan.replace(/^(SESI|TUTUP|ALASAN|GANTI):\s*/, ''));
+      if (pesan.indexOf('GANTI:') === 0) e.ganti = true;
       e.server = true;
       if (pesan.indexOf('TUTUP:') === 0) { e.tutup = true; if (typeof segarkanStatusOps === 'function') setTimeout(segarkanStatusOps, 0); }
       reject(e);
@@ -144,6 +145,10 @@ function panggil(fn) {
     });
   });
 }
+
+// Gambar yang gagal dimuat (foto terhapus/tidak ada akses) disembunyikan → gambar bawaan di belakangnya terlihat.
+// Ditangani terpusat (bukan atribut onerror) agar aman dengan Content Security Policy.
+document.addEventListener('error', function (e) { const t = e.target; if (t && t.tagName === 'IMG' && t.hasAttribute('data-hilang-gagal')) t.remove(); }, true);
 
 // Alamat situs ini tanpa ?menu=… (dipakai untuk QR bila Link aplikasi belum diisi)
 function alamatSitus() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
@@ -298,7 +303,7 @@ function fotoKartu(m, ikon) {
   const u = urlFoto(m.FotoURL);
   // Gambar bawaan (logo Garasi Morasa oranye) selalu ada di belakang; foto menutupinya, dan hilang sendiri bila gagal dimuat
   return '<span class="pk-kosong"><span class="logo-default" aria-hidden="true"></span></span>' +
-    (u ? '<img src="' + esc(u) + '" alt="' + esc(m.NamaMenu) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+    (u ? '<img src="' + esc(u) + '" alt="' + esc(m.NamaMenu) + '" loading="lazy" referrerpolicy="no-referrer" data-hilang-gagal>' : '') +
     (LABEL_MENU[m.Label] ? '<span class="pk-label pk-label-' + esc(String(m.Label).toLowerCase()) + '">' + LABEL_MENU[m.Label] + '</span>' : '');
 }
 const KELOMPOK_HP = [
@@ -700,15 +705,22 @@ $('form-login').addEventListener('submit', function (e) {
   if (!p.value) { tandaiSalah(p, 'Password wajib diisi.'); return; }
   $('login-pesan').hidden = true;
   tombolMuat(btn, true);
-  panggil('login', u.value.trim(), p.value).then(function (d) {
+  panggil('login', u.value.trim(), p.value, ringkasPerangkat()).then(function (d) {
     S.token = d.token;
     sesiLokal.taruh('gm_token', d.token);
-    return panggil('muatAwal');
-  }).then(function (d) {
     p.value = '';
+    if (!d.wajibGanti) return panggil('muatAwal');
+    // Password bawaan/sementara: wajib diganti sebelum masuk aplikasi
+    tombolMuat(btn, false);
+    return mintaGantiWajib().then(function (ok) {
+      if (!ok) { const e = new Error(''); e.batal = true; throw e; }
+      return panggil('muatAwal');
+    });
+  }).then(function (d) {
     mulaiApp(d);
     toast('Selamat datang, ' + S.pengguna.nama + '.', 'sukses');
   }).catch(function (err) {
+    if (err.batal) return;
     $('login-pesan').textContent = err.message;
     $('login-pesan').hidden = false;
   }).then(function () { tombolMuat(btn, false); });
@@ -734,6 +746,51 @@ function keluar() {
 $('btn-keluar').addEventListener('click', keluar);
 $('btn-keluar-hp').addEventListener('click', keluar);
 
+// Ringkasan perangkat untuk riwayat login (tanpa data pribadi)
+function ringkasPerangkat() {
+  const ua = navigator.userAgent || '';
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows' : /Mac OS/i.test(ua) ? 'macOS' : /Linux/i.test(ua) ? 'Linux' : 'Lainnya';
+  const br = /Edg\//.test(ua) ? 'Edge' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser lain';
+  return os + ' · ' + br;
+}
+function syaratPassword(pw) {
+  if (pw.length < 8) return 'Password minimal 8 karakter.';
+  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return 'Password harus berisi huruf dan angka.';
+  if (pw.toLowerCase() === 'admin123') return 'Jangan memakai password bawaan.';
+  return '';
+}
+// Mode wajib ganti password: popup tidak bisa ditutup, hanya Simpan atau Keluar
+let GANTI_WAJIB = null;
+function mintaGantiWajib() {
+  if (GANTI_WAJIB) return GANTI_WAJIB.janji;
+  let selesai;
+  const janji = new Promise(function (r) { selesai = r; });
+  GANTI_WAJIB = { janji: janji, selesai: selesai };
+  $('form-password').reset();
+  $('modal-password').classList.add('wajib');
+  $('gp-judul').textContent = 'Buat password baru';
+  $('gp-info').hidden = false;
+  bukaModal('modal-password');
+  setTimeout(function () { $('gp-lama').focus(); }, 50);
+  return janji;
+}
+function akhiriGantiWajib(ok) {
+  const t = GANTI_WAJIB;
+  GANTI_WAJIB = null;
+  $('modal-password').classList.remove('wajib');
+  $('gp-judul').textContent = 'Ganti password';
+  $('gp-info').hidden = true;
+  tutupModal('modal-password');
+  if (t) t.selesai(ok);
+}
+$('btn-gp-keluar').addEventListener('click', function () {
+  panggil('logout').catch(function () { /* abaikan */ });
+  S.token = '';
+  sesiLokal.hapus('gm_token');
+  akhiriGantiWajib(false);
+  tampilLogin('');
+});
+
 function bukaGantiPassword() {
   $('form-password').reset();
   $('sheet-lainnya').hidden = true;
@@ -745,11 +802,13 @@ $('form-password').addEventListener('submit', function (e) {
   e.preventDefault();
   const lama = $('gp-lama'), baru = $('gp-baru'), ulang = $('gp-ulang');
   if (!lama.value) return tandaiSalah(lama, 'Password lama wajib diisi.');
-  if (baru.value.length < 6) return tandaiSalah(baru, 'Password baru minimal 6 karakter.');
+  const salah = syaratPassword(baru.value);
+  if (salah) return tandaiSalah(baru, salah);
+  if (baru.value === lama.value) return tandaiSalah(baru, 'Password baru harus berbeda dari password lama.');
   if (baru.value !== ulang.value) return tandaiSalah(ulang, 'Ulangi password baru dengan benar.');
   tombolMuat($('btn-gp-simpan'), true);
   panggil('gantiPassword', lama.value, baru.value).then(function () {
-    tutupModal('modal-password');
+    if (GANTI_WAJIB) akhiriGantiWajib(true); else tutupModal('modal-password');
     toast('Password berhasil diganti.', 'sukses');
   }).catch(gagal).then(function () { tombolMuat($('btn-gp-simpan'), false); });
 });
@@ -2740,7 +2799,7 @@ function olahFoto(file) {
 }
 function ukuranTeks(b) { return b >= 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
 function tampilFotoMenu(src, info) {
-  $('mn-foto-pratinjau').innerHTML = src ? '<img src="' + esc(src) + '" alt="Foto menu" referrerpolicy="no-referrer" onerror="this.remove()">' : '';
+  $('mn-foto-pratinjau').innerHTML = src ? '<img src="' + esc(src) + '" alt="Foto menu" referrerpolicy="no-referrer" data-hilang-gagal>' : '';
   $('mn-foto-pratinjau').insertAdjacentHTML('afterbegin', '<span class="logo-default" aria-hidden="true"></span>');
   $('mn-foto-teks').textContent = src ? 'Ganti foto' : 'Pilih foto';
   $('btn-mn-foto-hapus').hidden = !src;
@@ -3433,7 +3492,7 @@ function bukaPengguna(u) {
   $('pg-nama').value = u ? u.NamaLengkap : '';
   $('pg-role').value = u ? u.Role : 'Kasir';
   $('pg-status').value = u ? u.Status : 'Aktif';
-  $('pg-pass-hint').textContent = u ? 'Kosongkan jika tidak ingin mengganti password.' : 'Minimal 6 karakter.';
+  $('pg-pass-hint').textContent = (u ? 'Kosongkan jika tidak ingin mengganti password. ' : '') + 'Minimal 8 karakter, huruf & angka. Password ini sementara: pemilik akun wajib menggantinya saat login.';
   bukaModal('modal-pengguna');
 }
 $('form-pengguna').addEventListener('submit', function (e) {
@@ -3442,8 +3501,8 @@ $('form-pengguna').addEventListener('submit', function (e) {
   if (!/^[a-z0-9._-]{3,30}$/.test(un)) return tandaiSalah($('pg-username'), 'Username 3-30 karakter: huruf kecil, angka, titik, garis bawah, atau strip.');
   if (!$('pg-nama').value.trim()) return tandaiSalah($('pg-nama'), 'Nama lengkap wajib diisi.');
   const pw = $('pg-password').value;
-  if (!$('pg-id').value && pw.length < 6) return tandaiSalah($('pg-password'), 'Password minimal 6 karakter.');
-  if (pw && pw.length < 6) return tandaiSalah($('pg-password'), 'Password minimal 6 karakter.');
+  if (!$('pg-id').value && !pw) return tandaiSalah($('pg-password'), 'Password wajib diisi untuk pengguna baru.');
+  if (pw && syaratPassword(pw)) return tandaiSalah($('pg-password'), syaratPassword(pw));
   tombolMuat($('btn-pg-simpan'), true);
   panggil('simpanPengguna', { ID: $('pg-id').value, Username: un, NamaLengkap: $('pg-nama').value.trim(), Role: $('pg-role').value, Status: $('pg-status').value, Password: pw }).then(function (u) {
     gantiBaris(AT.pengguna, u); tutupModal('modal-pengguna'); HALAMAN.m13.render(); toast('Pengguna disimpan.', 'sukses');
@@ -3924,6 +3983,11 @@ HALAMAN.m14 = {
         td('Tindakan', esc(l.Aktivitas) + (l.Keterangan ? '<span class="baris-sub">' + esc(l.Keterangan) + '</span>' : '')) +
         td('Sebelum → sesudah', '<span class="teks-kecil">' + esc(ringkasPerubahan(l.Sebelum, l.Sesudah)) + '</span>') + td('Alasan', '<span class="teks-kecil">' + esc(l.Alasan || '–') + '</span>') + '</tr>';
     }).join('') : '<tr><td colspan="5" class="kosong">Belum ada catatan pada rentang ini.</td></tr>';
+    $('tbody-ops-login').innerHTML = (d.login || []).length ? d.login.map(function (l) {
+      const kelas = l.Hasil === 'Login berhasil' ? 'badge-st-terisi' : l.Hasil === 'Logout' ? 'badge-st-kosong' : 'badge-st-reservasi';
+      return '<tr>' + td('Waktu', esc(fmtWaktu(l.Waktu))) + td('Pengguna', '<strong>' + esc(l.Nama) + '</strong><span class="baris-sub">' + esc(l.Role) + '</span>') +
+        td('Hasil', '<span class="badge ' + kelas + '">' + esc(l.Hasil.replace('Login ', '')) + '</span>') + td('Keterangan', '<span class="teks-kecil">' + esc(l.Keterangan || '') + '</span>') + '</tr>';
+    }).join('') : '<tr><td colspan="4" class="kosong">Belum ada riwayat login pada rentang ini.</td></tr>';
     $('ops-izin').innerHTML = d.izin.length ? d.izin.map(function (x) {
       return '<div class="izin-baris"><span class="avatar">' + esc(inisial(x.Nama)) + '</span><span class="baris-teks"><strong>' + esc(x.Nama) + '</strong><span class="baris-sub">@' + esc(x.Username) + (x.Status !== 'Aktif' ? ' · nonaktif' : '') + '</span></span>' +
         '<label class="saklar"><input type="checkbox" data-izin="buka" data-id="' + esc(x.ID) + '"' + (x.IzinBuka !== 'Tidak' ? ' checked' : '') + '><span class="saklar-tombol"></span>Buka</label>' +
@@ -3962,6 +4026,8 @@ HALAMAN.m14 = {
     if (d.admin) {
       lembar.push({ nama: 'Buka & Tutup Cafe', kolom: ['Tanggal', 'Periode', 'Jam Buka', 'Dibuka Oleh', 'Jam Tutup', 'Ditutup Oleh', 'Durasi (jam)', 'Status', 'Transaksi', 'Omzet', 'Laba Kotor', 'Pengeluaran', 'Keterangan'],
         baris: d.periode.map(function (p) { const r = p.Rekap || {}; return [p.Tanggal, p.NoPeriode, p.Mulai, p.DibukaOleh, p.Selesai || '', p.DitutupOleh || '', jamA(p.DurasiMenit), p.Status, num(r.transaksi), num(r.omzet), num(r.labaKotor), num(r.pengeluaran), p.Catatan || '']; }) });
+      lembar.push({ nama: 'Riwayat Login', kolom: ['Waktu', 'Pengguna', 'Role', 'Hasil', 'Keterangan'],
+        baris: (d.login || []).map(function (l) { return [l.Waktu, l.Nama, l.Role, l.Hasil, l.Keterangan || '']; }) });
       lembar.push({ nama: 'Jejak Audit', kolom: ['Waktu', 'Oleh', 'Role', 'Tindakan', 'Sebelum → Sesudah', 'Alasan', 'Keterangan'],
         baris: d.log.map(function (l) { return [l.Waktu, l.Nama, l.Role, l.Aktivitas, ringkasPerubahan(l.Sebelum, l.Sesudah), l.Alasan || '', l.Keterangan || '']; }) });
     }
@@ -4429,6 +4495,11 @@ $$('select.input').forEach(pasangPilihan);
   }
   panggil('muatAwal').then(mulaiApp).catch(function (e) {
     if (e.jaringan && cache) { mulaiApp(cache); toast('Mode offline: memakai data terakhir di perangkat ini.', 'info'); return; }
+    if (e.ganti) {
+      $('halaman-login').hidden = false;
+      mintaGantiWajib().then(function (ok) { if (ok) panggil('muatAwal').then(mulaiApp).catch(function (er) { tampilLogin(er.message); }); });
+      return;
+    }
     if (!e.server || !/sesi|login/i.test(e.message)) tampilLogin(e.message);
   });
 })();

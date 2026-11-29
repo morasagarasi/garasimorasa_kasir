@@ -1361,4 +1361,10 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 #sheet-lainnya .grid-tombol .tombol .ikon { width: 17px; height: 17px; }
 @media (max-width: 340px) { .menu-hp-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 600px) { .menu-hp-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.menu-hp-versi { margin: 10px 0 0; text-align: center; font-size: 11px; font-weight: 600; color: #A3A8AD; }
+/* Popup wajib ganti password: tidak bisa ditutup, hanya Simpan atau Keluar */
+#btn-gp-keluar { display: none; margin-right: auto; }
+#modal-password.wajib #btn-gp-keluar { display: inline-flex; }
+#modal-password.wajib [data-tutup] { display: none; }
+#gp-info { margin: 0 0 12px; }
 /* ===== AKHIR BLOK: FRESH_2026 ===== */
