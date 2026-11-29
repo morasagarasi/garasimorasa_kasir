@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Garasi Morasa">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/style.css?v=2026.11.30.8">
+<link rel="stylesheet" href="css/style.css?v=2026.11.30.9">
 </head>
 <body>
 
@@ -220,7 +220,6 @@
             <h2 class="judul-halaman">Ringkasan hari ini</h2>
             <p id="m1-tanggal" class="teks-redup"></p>
           </div>
-          <button id="btn-muat-m1" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-muat"/></svg>Muat ulang</button>
         </div>
         <div id="m1-kartu" class="grid-kpi"></div>
         <div id="m1-ringkas" class="strip-info"></div>
@@ -276,7 +275,10 @@
                 <p id="m2-sub" class="teks-redup teks-kecil">Pesanan baru</p>
                 <h3 id="m2-judul" class="panel-judul">Pesanan baru</h3>
               </div>
-              <button id="btn-m2-tutup-panel" class="tombol-ikon hanya-hp" type="button" aria-label="Tutup pesanan"><svg class="ikon"><use href="#i-tutup"/></svg></button>
+              <div class="panel-kepala-aksi">
+                <button id="btn-m2-baru" class="tombol tombol-garis tombol-kecil" type="button" title="Kosongkan & mulai pesanan baru"><svg class="ikon"><use href="#i-tambah"/></svg>Baru</button>
+                <button id="btn-m2-tutup-panel" class="tombol-ikon hanya-hp" type="button" aria-label="Tutup pesanan"><svg class="ikon"><use href="#i-tutup"/></svg></button>
+              </div>
             </div>
             <div class="panel-isi">
               <div id="m2-tipe" class="segmen segmen-3">
@@ -284,34 +286,37 @@
                 <button type="button" data-tipe="BawaPulang">Bawa Pulang</button>
                 <button type="button" data-tipe="Ojol">Pesan Antar</button>
               </div>
-              <div class="grid-form">
-                <div id="m2-meja-wrap" class="field">
-                  <label class="label" for="m2-meja">Meja</label>
-                  <select id="m2-meja" class="input"></select>
-                </div>
-                <div class="field">
-                  <label class="label" for="m2-tamu">Jumlah tamu</label>
-                  <input id="m2-tamu" class="input" type="number" min="1" max="200" value="1" inputmode="numeric">
-                </div>
-                <div class="field">
-                  <label class="label" for="m2-pelanggan">Pelanggan</label>
-                  <select id="m2-pelanggan" class="input"></select>
-                </div>
-                <div class="field">
-                  <label class="label" for="m2-nama">Nama tamu</label>
-                  <input id="m2-nama" class="input" type="text" maxlength="60">
-                </div>
+              <div id="m2-meja-wrap" class="field">
+                <label class="label" for="m2-meja">Meja</label>
+                <select id="m2-meja" class="input"></select>
               </div>
+              <details id="m2-detail" class="detail-lipat">
+                <summary><span>Detail tambahan</span><small id="m2-detail-ringkas">pelanggan, nama tamu, jumlah tamu, catatan</small></summary>
+                <div class="grid-form">
+                  <div class="field">
+                    <label class="label" for="m2-pelanggan">Pelanggan</label>
+                    <select id="m2-pelanggan" class="input"></select>
+                  </div>
+                  <div class="field">
+                    <label class="label" for="m2-nama">Nama tamu</label>
+                    <input id="m2-nama" class="input" type="text" maxlength="60">
+                  </div>
+                  <div class="field">
+                    <label class="label" for="m2-tamu">Jumlah tamu</label>
+                    <input id="m2-tamu" class="input" type="number" min="1" max="200" value="1" inputmode="numeric">
+                  </div>
+                  <div class="field">
+                    <label class="label" for="m2-catatan">Catatan pesanan</label>
+                    <input id="m2-catatan" class="input" type="text" maxlength="200">
+                  </div>
+                </div>
+              </details>
               <div id="m2-terkirim-wrap" hidden>
                 <p class="label-bagian">Sudah dikirim ke dapur</p>
                 <div id="m2-terkirim" class="daftar-item"></div>
               </div>
               <p class="label-bagian">Item pesanan</p>
               <div id="m2-item" class="daftar-item"></div>
-              <div class="field">
-                <label class="label" for="m2-catatan">Catatan pesanan</label>
-                <input id="m2-catatan" class="input" type="text" maxlength="200">
-              </div>
             </div>
             <div class="panel-kaki">
               <div class="field field-baris">
@@ -325,11 +330,12 @@
                 <div class="total-besar"><span>Total</span><span id="m2-total" class="angka">Rp 0</span></div>
               </div>
               <div class="grid-tombol">
-                <button id="btn-m2-baru" class="tombol tombol-garis" type="button">Pesanan baru</button>
-                <button id="btn-m2-simpan" class="tombol tombol-garis" type="button">Simpan</button>
-                <button id="btn-m2-dapur" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-dapur"/></svg>Kirim ke dapur</button>
-                <button id="btn-m2-bayar" class="tombol tombol-aksen" type="button">Bayar</button>
-                <button id="btn-m2-batal" class="tombol tombol-garis tombol-bahaya-teks" type="button" hidden>Batalkan</button>
+                <button id="btn-m2-dapur" class="tombol tombol-utama tombol-besar" type="button"><svg class="ikon"><use href="#i-nav-dapur"/></svg>Kirim ke dapur</button>
+                <button id="btn-m2-bayar" class="tombol tombol-aksen tombol-besar" type="button"><svg class="ikon"><use href="#i-bayar"/></svg>Bayar</button>
+              </div>
+              <div class="m2-aksi-kecil">
+                <button id="btn-m2-simpan" class="tombol-tautan" type="button">Simpan dulu (tanpa kirim ke dapur)</button>
+                <button id="btn-m2-batal" class="tombol-tautan tombol-bahaya-teks" type="button" hidden>Batalkan pesanan</button>
               </div>
             </div>
           </aside>
@@ -404,10 +410,13 @@
       <section id="m4" class="halaman" hidden>
         <div id="m4-pilih">
           <div class="kepala-halaman">
-            <h2 class="judul-halaman">Tagihan yang belum lunas</h2>
-            <button id="btn-muat-m4" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-muat"/></svg>Muat ulang</button>
+            <div id="m4-tab" class="segmen">
+              <button type="button" data-tab="belum" class="aktif">Belum lunas <span id="m4-jml-belum" class="badge badge-abu">0</span></button>
+              <button type="button" data-tab="lunas">Lunas hari ini</button>
+            </div>
           </div>
-          <div id="m4-daftar" class="grid-kartu"></div>
+          <div id="m4-daftar" class="grid-kartu grid-tagihan"></div>
+          <div id="m4-lunas" class="grid-kartu grid-tagihan" hidden></div>
         </div>
         <div id="m4-bayar" class="grid-bayar" hidden>
           <div class="kartu">
@@ -658,7 +667,6 @@
                 <svg class="ikon"><use href="#i-cari"/></svg>
                 <input id="cari-bahan" class="input-polos" type="search" placeholder="Cari bahan" aria-label="Cari bahan">
               </label>
-              <button id="btn-mutasi-tambah" class="tombol tombol-garis" type="button">Catat stok</button>
               <button id="btn-bahan-tambah" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Bahan</button>
             </div>
           </div>
@@ -670,7 +678,7 @@
           </div>
         </div>
         <div class="kartu">
-          <div class="kartu-kepala"><h3 class="kartu-judul">Riwayat stok</h3><button id="btn-muat-mutasi" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-muat"/></svg>Muat ulang</button></div>
+          <div class="kartu-kepala"><h3 class="kartu-judul">Riwayat stok</h3></div>
           <div class="tabel-wrap">
             <table class="tabel tabel-tumpuk">
               <thead><tr><th>Waktu</th><th>Bahan</th><th>Jenis</th><th class="teks-kanan">Jumlah</th><th>Keterangan</th><th>Oleh</th></tr></thead>
@@ -756,7 +764,6 @@
           <div class="kartu">
             <h3 class="kartu-judul">Per metode bayar</h3><div id="m11-metode" class="daftar-meter"></div>
             <h3 class="kartu-judul kartu-judul-jarak">Per kasir</h3><div id="m11-kasir" class="daftar-meter"></div>
-            <h3 class="kartu-judul kartu-judul-jarak">Pengeluaran per kategori</h3><div id="m11-pengeluaran" class="daftar-meter"></div>
           </div>
         </div>
       </section>
@@ -764,27 +771,18 @@
 
 <!-- ===== BLOK: M12_MENU_DIGITAL ===== -->
       <section id="m12" class="halaman" hidden>
-        <div class="grid-qr-atas">
-          <div class="kartu">
-            <div class="kartu-kepala"><h3 class="kartu-judul">Pesanan dari QR</h3><button id="btn-muat-m12" class="tombol tombol-garis tombol-kecil" type="button"><svg class="ikon"><use href="#i-muat"/></svg>Muat ulang</button></div>
-            <div id="m12-menunggu" class="daftar-kartu"></div>
+        <div class="kepala-halaman">
+          <div id="m12-tab" class="segmen">
+            <button type="button" data-tab="pesanan" class="aktif">Pesanan masuk <span id="m12-jml-tunggu" class="badge badge-abu">0</span></button>
+            <button type="button" data-tab="kode">Kode QR meja</button>
           </div>
-          <div class="stat stat-gelap qr-ringkas">
-            <div class="qr-ringkas-atas">
-              <span class="stat-label">Pesanan dari QR hari ini</span>
-              <span class="stat-ikon" aria-hidden="true"><svg class="ikon"><use href="#i-scan"/></svg></span>
-            </div>
-            <div class="qr-ringkas-utama">
-              <strong id="m12-jumlah" class="stat-nilai">0</strong><span class="qr-ringkas-satuan">pesanan</span>
-            </div>
-            <span id="m12-nilai" class="stat-sub">Rp 0</span>
-            <div class="qr-ringkas-bawah">
-              <div><span>Menunggu konfirmasi</span><strong id="m12-tunggu">0</strong></div>
-              <div><span>Rata-rata / pesanan</span><strong id="m12-rata">Rp 0</strong></div>
-            </div>
-          </div>
+          <span id="m12-hari-ini" class="teks-redup teks-kecil"></span>
         </div>
-        <div class="kartu">
+        <div id="m12-panel-pesanan" class="kartu">
+          <div class="kartu-kepala"><h3 class="kartu-judul">Menunggu konfirmasi kasir</h3></div>
+          <div id="m12-menunggu" class="daftar-kartu"></div>
+        </div>
+        <div id="m12-panel-kode" class="kartu" hidden>
           <div class="kartu-kepala">
             <h3 class="kartu-judul">QR per meja</h3>
             <div class="aksi-kanan">
@@ -983,10 +981,15 @@
               <div class="field"><label class="label" for="st-jam-buka">Jam buka (WIT)</label><input id="st-jam-buka" class="input" type="time"></div>
               <div class="field"><label class="label" for="st-jam-tutup">Jam tutup (WIT)</label><input id="st-jam-tutup" class="input" type="time"></div>
             </div>
-            <p class="teks-redup teks-kecil">Transaksi dihitung ke hari cafe dibuka sampai tombol Tutup Cafe ditekan, walaupun melewati 00.01 WIT. Bila cafe tertutup sebelum 00.01 WIT, Kasir dapat membuka kembali dan transaksi tetap masuk hari yang sama. Jam tutup dipakai sebagai pengingat.</p>
+            <p class="teks-redup teks-kecil">Jam tutup hanya pengingat; transaksi tetap masuk hari cafe dibuka sampai Tutup Cafe ditekan.</p>
             <label class="saklar"><input id="st-kunci" type="checkbox"><span class="saklar-tombol"></span>Kunci transaksi penjualan saat cafe tutup</label>
             <div class="field"><label class="label" for="st-batas-jam">Batas jam kerja per hari (dasar hitung lembur)</label><input id="st-batas-jam" class="input" type="number" min="1" max="24" step="0.5"></div>
             <button id="btn-toko-simpan" class="tombol tombol-utama tombol-blok" type="submit">Simpan pengaturan</button>
+          </div>
+          <div class="kartu kartu-contoh">
+            <div class="kartu-kepala"><h3 class="kartu-judul">Data contoh</h3></div>
+            <p class="teks-redup teks-kecil">Hapus semua data bertanda [CONTOH] (menu, meja, bahan, pelanggan, transaksi contoh) sebelum cafe mulai memakai aplikasi. Data buatan Anda sendiri tidak ikut terhapus.</p>
+            <button id="btn-hapus-contoh" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-hapus"/></svg>Hapus data contoh</button>
           </div>
         </form>
 
@@ -1054,7 +1057,7 @@
         <button id="btn-pasang-hp" class="tombol tombol-garis" type="button" hidden><svg class="ikon"><use href="#i-pasang"/></svg>Pasang aplikasi</button>
         <button id="btn-keluar-hp" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-keluar"/></svg>Keluar</button>
       </div>
-      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.8</p>
+      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.9</p>
     </div>
   </div>
 </div>
@@ -1607,7 +1610,7 @@
 </div>
 <!-- ===== AKHIR BLOK: MODAL ===== -->
 
-<script src="js/config.js?v=2026.11.30.8"></script>
-<script src="js/app.js?v=2026.11.30.8"></script>
+<script src="js/config.js?v=2026.11.30.9"></script>
+<script src="js/app.js?v=2026.11.30.9"></script>
 </body>
 </html>

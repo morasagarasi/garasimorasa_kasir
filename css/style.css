@@ -1527,3 +1527,34 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 }
 #kartu-izin { margin-top: 14px; }
 /* ===== AKHIR BLOK: OPS_RINGKAS ===== */
+
+/* ===== BLOK: SEDERHANA_2 ===== */
+.strip-info > .strip-item:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 768px) {
+  .strip-info:has(> .strip-item:nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .strip-info > .strip-item:last-child:nth-child(odd) { grid-column: auto; }
+}
+/* ===== AKHIR BLOK: SEDERHANA_2 ===== */
+/* Kasir: detail tambahan dilipat, 2 tombol utama */
+.panel-kepala-aksi { display: flex; align-items: center; gap: 6px; }
+.detail-lipat { margin: 2px 0 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.detail-lipat > summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; gap: 1px; padding: 9px 36px 9px 12px; position: relative; font-size: 13.5px; font-weight: 700; }
+.detail-lipat > summary::-webkit-details-marker { display: none; }
+.detail-lipat > summary::after { content: ''; position: absolute; right: 14px; top: 50%; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-70%) rotate(45deg); transition: transform .15s ease; }
+.detail-lipat[open] > summary::after { transform: translateY(-30%) rotate(-135deg); }
+.detail-lipat > summary small { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.detail-lipat.terisi > summary small { color: var(--accent-dark); }
+.detail-lipat > .grid-form { padding: 0 12px 4px; }
+#m2-panel .grid-tombol .tombol-besar { min-height: 50px; font-size: 15px; }
+.m2-aksi-kecil { display: flex; justify-content: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; }
+.m2-aksi-kecil .tombol-tautan { color: var(--muted); font-weight: 700; }
+.m2-aksi-kecil .tombol-tautan:disabled { opacity: .45; }
+.m2-aksi-kecil .tombol-bahaya-teks { color: var(--merah); }
+/* Pembayaran: kartu tagihan lebih lebar agar teks tidak terpotong */
+.grid-tagihan { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.grid-tagihan .kartu-pilih .baris-teks { flex: 1 1 auto; min-width: 0; }
+.grid-tagihan .kartu-pilih .baris-teks strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid-tagihan .kartu-pilih .baris-nilai { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; white-space: nowrap; }
+.lunas-cetak { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: var(--accent-dark); }
+.lunas-cetak .ikon { width: 14px; height: 14px; }
+#m4-tab .badge { margin-left: 4px; }
