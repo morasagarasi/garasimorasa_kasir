@@ -1377,4 +1377,13 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
   display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 13.5px; font-weight: 600; box-shadow: 0 12px 30px -10px rgba(0, 0, 0, .45); }
 .banner-versi .tombol { background: var(--accent); border-color: var(--accent); color: #fff; border-radius: 999px; }
 @media (min-width: 1024px) { .banner-versi { bottom: 24px; left: calc(50% + var(--sidebar) / 2); } }
+/* Kotak cari: satu bingkai rapi, tanpa cincin fokus ganda pada kolom ketik di dalamnya */
+.cari .input-polos:focus, .cari .input-polos:focus-visible { outline: none !important; box-shadow: none !important; }
+.cari:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 124, 31, .18); }
+.cari-gelap { height: 50px; min-height: 50px; padding: 0 18px; gap: 12px; border-radius: 16px; background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .14); color: #CDBFB3; transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease; }
+.cari-gelap .ikon { width: 20px; height: 20px; flex: none; }
+.cari-gelap .input-polos { height: 100%; font-size: 15.5px; }
+.cari-gelap:focus-within { background: rgba(255, 255, 255, .12); border-color: var(--accent); box-shadow: 0 0 0 4px rgba(245, 124, 31, .22); color: #fff; }
+.cari-gelap .input-polos::-webkit-search-cancel-button { filter: invert(1) opacity(.7); cursor: pointer; }
+@media (min-width: 768px) { .cari-gelap { height: 54px; min-height: 54px; } }
 /* ===== AKHIR BLOK: FRESH_2026 ===== */
