@@ -554,20 +554,20 @@ $('status-koneksi').addEventListener('click', function () {
 
 // ===== BLOK: NAVIGASI =====
 const MENU = [
-  { id: 'm1', judul: 'Dashboard', ikon: 'i-dashboard', akses: ['Admin', 'Kasir'] },
-  { id: 'm2', judul: 'Kasir', ikon: 'i-scan', akses: ['Admin', 'Kasir'] },
-  { id: 'm3', judul: 'Denah Meja', tab: 'Denah', ikon: 'i-denah', akses: ['Admin', 'Kasir'] },
+  { id: 'm1', judul: 'Dashboard', ikon: 'i-nav-dashboard', akses: ['Admin', 'Kasir'] },
+  { id: 'm2', judul: 'Kasir', ikon: 'i-nav-kasir', akses: ['Admin', 'Kasir'] },
+  { id: 'm3', judul: 'Denah Meja', tab: 'Denah', ikon: 'i-nav-denah', akses: ['Admin', 'Kasir'] },
   { id: 'm4', judul: 'Pembayaran', ikon: 'i-bayar', akses: ['Admin', 'Kasir'] },
-  { id: 'm5', judul: 'Tiket Dapur', ikon: 'i-dapur', akses: ['Admin', 'Kasir', 'Dapur'] },
-  { id: 'm6', judul: 'Pre-order', ikon: 'i-po', akses: ['Admin', 'Kasir'] },
-  { id: 'm7', judul: 'Pelanggan & Piutang', ikon: 'i-pelanggan', akses: ['Admin', 'Kasir'] },
-  { id: 'm12', judul: 'Menu Digital & QR', ikon: 'i-qr', akses: ['Admin', 'Kasir'] },
-  { id: 'm8', judul: 'Kelola Menu', ikon: 'i-menu', akses: ['Admin'] },
+  { id: 'm5', judul: 'Tiket Dapur', ikon: 'i-nav-dapur', akses: ['Admin', 'Kasir', 'Dapur'] },
+  { id: 'm6', judul: 'Pre-order', ikon: 'i-nav-po', akses: ['Admin', 'Kasir'] },
+  { id: 'm7', judul: 'Pelanggan & Piutang', ikon: 'i-nav-pelanggan', akses: ['Admin', 'Kasir'] },
+  { id: 'm12', judul: 'Menu Digital & QR', ikon: 'i-nav-qr', akses: ['Admin', 'Kasir'] },
+  { id: 'm8', judul: 'Kelola Menu', ikon: 'i-nav-menu', akses: ['Admin'] },
   { id: 'm9', judul: 'Stok Bahan', ikon: 'i-stok', akses: ['Admin'] },
-  { id: 'm10', judul: 'Pengeluaran', ikon: 'i-pengeluaran', akses: ['Admin', 'Kasir'] },
-  { id: 'm11', judul: 'Laporan', ikon: 'i-laporan', akses: ['Admin'] },
+  { id: 'm10', judul: 'Pengeluaran', ikon: 'i-nav-pengeluaran', akses: ['Admin', 'Kasir'] },
+  { id: 'm11', judul: 'Laporan', ikon: 'i-nav-laporan', akses: ['Admin'] },
   { id: 'm14', judul: 'Operasional & Jam Kerja', tab: 'Operasional', ikon: 'i-jam', akses: ['Admin', 'Kasir'] },
-  { id: 'm13', judul: 'Pengaturan', ikon: 'i-atur', akses: ['Admin'] }
+  { id: 'm13', judul: 'Pengaturan', ikon: 'i-nav-atur', akses: ['Admin'] }
 ];
 const HALAMAN = {};
 function boleh(id) {
@@ -587,7 +587,7 @@ function bangunNavigasi() {
   $('sheet-lainnya-isi').innerHTML = KELOMPOK_HP.map(function (k) {
     const isi = k.menu.filter(boleh).map(function (id) {
       const m = MENU.filter(function (x) { return x.id === id; })[0];
-      return '<button type="button" class="menu-hp-item" data-menu="' + m.id + '"><span class="menu-hp-ikon"><svg class="ikon"><use href="#' + m.ikon + '"/></svg>' +
+      return '<button type="button" class="menu-hp-item" data-menu="' + m.id + '"><span class="menu-hp-ikon ikon-3d ikon-' + m.id + '"><svg class="ikon"><use href="#' + m.ikon + '"/></svg>' +
         (m.id === 'm5' ? '<span class="tab-angka" data-tiket-angka hidden></span>' : '') + '</span><span class="menu-hp-label">' + esc(LABEL_HP[m.id] || m.judul) + '</span></button>';
     }).join('');
     return isi ? '<p class="menu-hp-kelompok">' + k.judul + '</p><div class="menu-hp-grid">' + isi + '</div>' : '';

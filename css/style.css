@@ -1451,3 +1451,38 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); lett
 .indikator-pc { background: #fff; color: var(--text); border: 1px solid var(--line); cursor: pointer; max-width: 190px; }
 .indikator-pc span { overflow: hidden; text-overflow: ellipsis; }
 .indikator-printer.printer-siap { background: var(--hijau-soft); border-color: #CDEBD8; color: var(--hijau); }
+
+/* ===== BLOK: IKON_3D ===== */
+/* Ikon menu HP bergaya aplikasi: kotak bergradasi, kilau di atas, bayangan lembut, glyph putih timbul */
+.ikon-3d {
+  --a: #F9A24B; --b: #E5601A; --bayang: 229, 96, 26;
+  width: 52px; height: 52px; border-radius: 16px; color: #fff; isolation: isolate; overflow: visible;
+  background: linear-gradient(155deg, var(--a) 0%, var(--b) 100%);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .5), inset 0 -3px 6px rgba(0, 0, 0, .16), 0 7px 14px -6px rgba(var(--bayang), .75), 0 2px 3px rgba(0, 0, 0, .08);
+}
+.ikon-3d::before {
+  content: ''; position: absolute; inset: 2px 2px 52% 2px; border-radius: 14px 14px 22px 22px / 14px 14px 10px 10px; z-index: -1;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .38), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
+.ikon-3d .ikon { width: 24px; height: 24px; stroke-width: 2.1; filter: drop-shadow(0 1.5px 1px rgba(0, 0, 0, .28)); }
+.menu-hp-item.aktif .ikon-3d { background: linear-gradient(155deg, var(--a) 0%, var(--b) 100%); box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .5), inset 0 -3px 6px rgba(0, 0, 0, .16), 0 0 0 3px #fff, 0 0 0 5px rgba(var(--bayang), .55), 0 8px 16px -6px rgba(var(--bayang), .8); }
+.menu-hp-item:active .ikon-3d { transform: translateY(1px) scale(.94); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .4), inset 0 -2px 4px rgba(0, 0, 0, .2), 0 3px 6px -3px rgba(var(--bayang), .7); }
+.menu-hp-item.aktif .menu-hp-label { color: var(--text); }
+.ikon-m1  { --a: #FFAD5C; --b: #E8661A; --bayang: 232, 102, 26; }   /* Dashboard: oranye */
+.ikon-m2  { --a: #34D399; --b: #059669; --bayang: 5, 150, 105; }    /* Kasir: hijau */
+.ikon-m3  { --a: #D6A16B; --b: #9A5B2A; --bayang: 154, 91, 42; }    /* Denah meja: kayu */
+.ikon-m4  { --a: #60A5FA; --b: #2563EB; --bayang: 37, 99, 235; }    /* Pembayaran: biru */
+.ikon-m5  { --a: #FB7185; --b: #E11D48; --bayang: 225, 29, 72; }    /* Tiket dapur: merah */
+.ikon-m6  { --a: #A78BFA; --b: #7C3AED; --bayang: 124, 58, 237; }   /* Pre-order: ungu */
+.ikon-m7  { --a: #38BDF8; --b: #0284C7; --bayang: 2, 132, 199; }    /* Pelanggan: biru langit */
+.ikon-m12 { --a: #4B5563; --b: #1F2328; --bayang: 31, 35, 40; }     /* Menu QR: arang */
+.ikon-m8  { --a: #F472B6; --b: #DB2777; --bayang: 219, 39, 119; }   /* Kelola menu: merah muda */
+.ikon-m9  { --a: #2DD4BF; --b: #0D9488; --bayang: 13, 148, 136; }   /* Stok bahan: toska */
+.ikon-m10 { --a: #FCD34D; --b: #D97706; --bayang: 217, 119, 6; }    /* Pengeluaran: kuning emas */
+.ikon-m11 { --a: #818CF8; --b: #4F46E5; --bayang: 79, 70, 229; }    /* Laporan: nila */
+.ikon-m14 { --a: #A3E635; --b: #4D7C0F; --bayang: 77, 124, 15; }    /* Operasional: hijau daun */
+.ikon-m13 { --a: #94A3B8; --b: #475569; --bayang: 71, 85, 105; }    /* Pengaturan: abu */
+.menu-hp-grid { gap: 10px 4px; }
+.menu-hp-item { gap: 7px; }
+/* ===== AKHIR BLOK: IKON_3D ===== */
