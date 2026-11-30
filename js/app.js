@@ -4136,8 +4136,8 @@ HALAMAN.m10 = {
     $('pk-tanggal').value = x ? x.Tanggal : hariIni();
     setRupiah($('pk-jumlah'), x ? x.Jumlah : '');
     $('pk-ket').value = x ? x.Keterangan : '';
-    $('pk-laci').checked = false;
     $('pk-laci-wrap').hidden = !!x || !(S.ops && S.ops.kas);
+    $('pk-laci').checked = !$('pk-laci-wrap').hidden;   // laci terbuka → otomatis dibayar dari laci (boleh dihilangkan centangnya)
     bukaModal('modal-pengeluaran');
   }
 };
@@ -4170,9 +4170,10 @@ $('form-pengeluaran').addEventListener('submit', function (e) {
   });
   kirim.then(function () {
     tutupModal('modal-pengeluaran');
-    toast('Pengeluaran disimpan.', 'sukses');
+    toast(data.dariLaci ? 'Pengeluaran disimpan & otomatis tercatat di kas laci.' : 'Pengeluaran disimpan.', 'sukses');
     S.dashboard = null;
-    HALAMAN.m10.muat();
+    if (data.dariLaci) muatKas();
+    if (S.menu === 'm10') HALAMAN.m10.muat(); else PK.data = null;
   }).catch(function (e) { if (e.antre) tutupModal('modal-pengeluaran'); else gagal(e); }).finally(function () { tombolMuat($('btn-pk-simpan'), false); });
 });
 // ===== AKHIR BLOK: M10_PENGELUARAN =====
@@ -5087,6 +5088,14 @@ function bukaFormKas() {
 $('form-kas-buka').addEventListener('submit', function (e) {
   e.preventDefault();
   if ($('kb-modal').value.trim() === '') return tandaiSalah($('kb-modal'), 'Isi modal awal (isi 0 bila laci kosong).');
+  const t = KS.data && KS.data.terakhir, modal = bacaRupiah($('kb-modal').value);
+  if (t && !this.dataset.yakin && num(t.KasFisik) > 0 && modal < num(t.KasFisik) * 0.5) {
+    const f = this;
+    konfirmasi({ judul: 'Modal awal ' + rp(modal) + '?', pesan: 'Laci terakhir (' + t.NoSesi + ') ditutup dengan uang ' + rp(t.KasFisik) + '. Bila uang itu masih ada di laci, isi modal awal sesuai jumlahnya supaya kas seharusnya tidak salah.', ya: 'Tetap ' + rp(modal) }).then(function (ya) {
+      if (ya) { f.dataset.yakin = '1'; f.requestSubmit(); delete f.dataset.yakin; }
+    });
+    return;
+  }
   const btn = $('btn-kb-simpan');
   tombolMuat(btn, true);
   panggil('bukaKas', { kodeOp: uuid(), modalAwal: bacaRupiah($('kb-modal').value), catatan: $('kb-catatan').value.trim() }).then(function (d) {
@@ -5097,52 +5106,68 @@ $('form-kas-buka').addEventListener('submit', function (e) {
   }).catch(gagal).finally(function () { tombolMuat(btn, false); });
 });
 // Kas masuk / keluar / setoran
-// Penjualan tunai masuk ke laci otomatis; uang keluar dari laci otomatis menjadi Pengeluaran shift ini
+// Penjualan tunai masuk ke laci otomatis. Kas keluar diambil otomatis dari menu Pengeluaran
+// (yang dicentang "Dibayar dari laci kas"), jadi di sini tidak ada isian pengeluaran sendiri.
 const BANTU_KAS = {
-  Keluar: 'Uang diambil dari laci untuk belanja/biaya. Otomatis tercatat di menu Pengeluaran dan laporan laba shift ini.',
+  Keluar: 'Diambil otomatis dari menu Pengeluaran yang dibayar dari laci. Tidak perlu dicatat dua kali.',
   Masuk: 'Hanya untuk uang yang bukan dari penjualan, mis. tambahan uang kecil dari Owner. Penjualan tunai sudah masuk laci otomatis.',
   Setoran: 'Uang diserahkan ke Owner atau disetor ke bank, agar laci tidak menyimpan terlalu banyak uang.'
 };
-const CONTOH_KAS = { Keluar: 'mis. beli es batu 2 kantong', Masuk: 'mis. uang kecil dari Owner', Setoran: 'mis. setor ke Owner' };
+const CONTOH_KAS = { Masuk: 'mis. uang kecil dari Owner', Setoran: 'mis. setor ke Owner' };
 const LABEL_JENIS_KAS = { Masuk: 'Tambah modal', Keluar: 'Pengeluaran', Setoran: 'Setoran' };
+function barisMutasiKas(x, admin) {
+  const tanda = x.Jenis === 'Masuk' ? '+' : '−';
+  const ket = String(x.Keterangan || '').replace(/^Pengeluaran /, '').replace(' [CONTOH]', '');
+  return '<div class="km-baris"><span><strong>' + esc(x.Jenis === 'Keluar' ? ket : LABEL_JENIS_KAS[x.Jenis] || x.Jenis) + '</strong>' + (x.Jenis === 'Keluar' ? '' : ' · ' + esc(ket)) +
+    '<small>' + esc(fmtJamWit(x.Waktu)) + ' · ' + esc(x.Oleh) + '</small></span><strong class="angka">' + tanda + esc(rp(x.Jumlah)) + '</strong>' +
+    (admin ? tombolAksi('hapus-mutasi-kas', x.ID, 'i-hapus', 'Hapus') : '<span></span>') + '</div>';
+}
 function renderMutasiKas() {
+  const pk = KS.jenis === 'Keluar';
   $$('#km-jenis button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-jenis') === KS.jenis); });
   $('km-bantu').textContent = BANTU_KAS[KS.jenis];
-  $('km-ket').placeholder = CONTOH_KAS[KS.jenis];
-  $('km-kategori-wrap').hidden = KS.jenis !== 'Keluar';
+  $('km-form').hidden = pk;
+  $('btn-km-simpan').hidden = pk;
+  if (!pk) $('km-ket').placeholder = CONTOH_KAS[KS.jenis];
   const a = KS.data && KS.data.aktif, admin = adminKah();
-  $('km-otomatis').innerHTML = a ? '<div><span>Penjualan tunai <em class="kr-oto">otomatis</em></span><strong class="angka">' +
-      esc(a.Lengkap ? '+' + rp(num(a.TunaiPenjualan) + num(a.TunaiKasbon)) + ' · ' + ribu(a.TransaksiTunai) + ' trx' : ribu(a.TransaksiTunai) + ' trx') + '</strong></div>' +
-    '<div><span>Pengeluaran shift ini</span><strong class="angka">' + esc(a.KasKeluar ? '−' + rp(a.KasKeluar) : 'Rp 0') + '</strong></div>' : '';
   const m = a && a.Mutasi ? a.Mutasi : [];
-  $('km-daftar').innerHTML = m.length ? '<h4>Tercatat di ' + esc(a.NoSesi) + '</h4>' + m.map(function (x) {
-    const tanda = x.Jenis === 'Masuk' ? '+' : '−';
-    return '<div class="km-baris"><span><strong>' + esc(LABEL_JENIS_KAS[x.Jenis] || x.Jenis) + '</strong> · ' + esc(String(x.Keterangan || '').replace(/^Pengeluaran /, '')) +
-      '<small>' + esc(fmtJamWit(x.Waktu)) + ' · ' + esc(x.Oleh) + (x.DariPengeluaran ? ' · masuk laporan Pengeluaran' : '') + '</small></span><strong class="angka">' + tanda + esc(rp(x.Jumlah)) + '</strong>' +
-      (admin ? tombolAksi('hapus-mutasi-kas', x.ID, 'i-hapus', 'Hapus catatan kas') : '<span></span>') + '</div>';
-  }).join('') : '';
+  // Tab Tambah modal: tunjukkan bahwa penjualan tunai sudah masuk sendiri
+  $('km-otomatis').innerHTML = a && KS.jenis === 'Masuk' ? '<div><span>Penjualan tunai <em class="kr-oto">otomatis</em></span><strong class="angka">' +
+    esc(a.Lengkap ? '+' + rp(num(a.TunaiPenjualan) + num(a.TunaiKasbon)) + ' · ' + ribu(a.TransaksiTunai) + ' trx' : ribu(a.TransaksiTunai) + ' trx') + '</strong></div>' : '';
+  // Tab Pengeluaran: daftar otomatis dari menu Pengeluaran + tombol ke form Pengeluaran
+  const keluar = m.filter(function (x) { return x.Jenis === 'Keluar'; });
+  $('km-pk').innerHTML = pk ? '<div class="km-pk-kepala"><span>Pengeluaran shift ini <em class="kr-oto">otomatis</em></span><strong class="angka">' + esc(keluar.length ? '−' + rp(a.KasKeluar) : 'Rp 0') + '</strong></div>' +
+    (keluar.length ? keluar.map(function (x) { return barisMutasiKas(x, admin); }).join('') : '<p class="teks-redup teks-kecil km-pk-kosong">Belum ada pengeluaran dari laci di shift ini.</p>') +
+    (boleh('m10') ? '<button id="btn-km-pk" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Catat pengeluaran</button>' : '') : '';
+  const lain = m.filter(function (x) { return x.Jenis === KS.jenis && !pk; });
+  $('km-daftar').innerHTML = lain.length ? '<h4>' + esc(LABEL_JENIS_KAS[KS.jenis]) + ' di ' + esc(a.NoSesi) + '</h4>' + lain.map(function (x) { return barisMutasiKas(x, admin); }).join('') : '';
 }
 function bukaMutasiKas() {
   $('form-kas-mutasi').reset();
   setRupiah($('km-jumlah'), '');
-  const kat = (S.pilihan.KategoriPengeluaran || ['Lain-lain']);
-  $('km-kategori').innerHTML = kat.map(function (k) { return '<option' + (k === 'Lain-lain' ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
   KS.jenis = 'Keluar';
   renderMutasiKas();
   bukaModal('modal-kas-mutasi');
 }
+$('km-pk').addEventListener('click', function (e) {
+  if (e.target.closest('#btn-km-pk')) { tutupModal('modal-kas-mutasi'); HALAMAN.m10.bukaForm(null); return; }
+  hapusMutasiDariTombol(e.target.closest('[data-aksi="hapus-mutasi-kas"]'));
+});
 $('km-jenis').addEventListener('click', function (e) { const b = e.target.closest('[data-jenis]'); if (b) { KS.jenis = b.getAttribute('data-jenis'); renderMutasiKas(); } });
-$('km-daftar').addEventListener('click', function (e) {
-  const b = e.target.closest('[data-aksi="hapus-mutasi-kas"]');
+function hapusMutasiDariTombol(b) {
   if (!b) return;
   const a = KS.data && KS.data.aktif;
   const x = (a && a.Mutasi || []).filter(function (m) { return m.ID === b.getAttribute('data-id'); })[0];
   const pk = x && x.DariPengeluaran;
   konfirmasi({ judul: pk ? 'Hapus pengeluaran ini?' : 'Hapus catatan kas ini?', pesan: (pk ? 'Catatan di menu Pengeluaran ikut dihapus. ' : '') + 'Penghapusan tercatat di jejak audit.', ya: 'Hapus', input: { label: 'Alasan menghapus', wajib: true } }).then(function (alasan) {
     if (!alasan) return;
-    panggil('hapusMutasiKas', b.getAttribute('data-id'), alasan).then(function (d) { terapkanKas(d); renderMutasiKas(); toast('Catatan kas dihapus.', 'sukses'); }).catch(gagal);
+    panggil('hapusMutasiKas', b.getAttribute('data-id'), alasan).then(function (d) {
+      terapkanKas(d); renderMutasiKas(); toast(pk ? 'Pengeluaran dihapus.' : 'Catatan kas dihapus.', 'sukses');
+      if (pk) { S.dashboard = null; PK.data = null; }
+    }).catch(gagal);
   });
-});
+}
+$('km-daftar').addEventListener('click', function (e) { hapusMutasiDariTombol(e.target.closest('[data-aksi="hapus-mutasi-kas"]')); });
 $('form-kas-mutasi').addEventListener('submit', function (e) {
   e.preventDefault();
   const j = bacaRupiah($('km-jumlah').value);
@@ -5150,12 +5175,11 @@ $('form-kas-mutasi').addEventListener('submit', function (e) {
   if (!$('km-ket').value.trim()) return tandaiSalah($('km-ket'), 'Isi keterangan.');
   const btn = $('btn-km-simpan');
   tombolMuat(btn, true);
+  if (KS.jenis === 'Keluar') return;
   const data = { kodeOp: uuid(), jenis: KS.jenis, jumlah: j, keterangan: $('km-ket').value.trim() };
-  if (KS.jenis === 'Keluar') data.kategori = $('km-kategori').value;
   panggil('catatKas', data).then(function (d) {
     terapkanKas(d);
-    toast(KS.jenis === 'Keluar' ? 'Pengeluaran ' + rp(j) + ' dicatat & masuk laporan.' : (KS.jenis === 'Masuk' ? 'Tambah modal ' : 'Setoran ') + rp(j) + ' dicatat.', 'sukses');
-    if (KS.jenis === 'Keluar') { S.dashboard = null; if (S.menu === 'm10') HALAMAN.m10.muat(); }
+    toast((KS.jenis === 'Masuk' ? 'Tambah modal ' : 'Setoran ') + rp(j) + ' dicatat.', 'sukses');
     setRupiah($('km-jumlah'), ''); $('km-ket').value = '';
     renderMutasiKas();
   }).catch(gagal).finally(function () { tombolMuat(btn, false); });
@@ -5172,15 +5196,21 @@ function perbaruiBandingKas() {
   if (!a || !a.Lengkap || fisik === null) { $('kt-banding').hidden = true; return; }
   const sel = fisik - a.KasSeharusnya;
   $('kt-banding').hidden = false;
-  $('kt-banding').innerHTML = '<div><span>Kas seharusnya</span><strong class="angka">' + esc(rp(a.KasSeharusnya)) + '</strong></div>' +
+  // Rincian asal angka "kas seharusnya", supaya jelas dari mana angkanya
+  const rr = function (k, v) { return '<div class="kt-rinci"><span>' + esc(k) + '</span><strong class="angka">' + esc(v) + '</strong></div>'; };
+  $('kt-banding').innerHTML = rr('Modal awal', rp(a.ModalAwal)) + rr('Penjualan tunai (' + ribu(a.TransaksiTunai) + ' trx)', '+' + rp(a.TunaiPenjualan)) +
+    (a.TunaiKasbon ? rr('Pelunasan kasbon tunai', '+' + rp(a.TunaiKasbon)) : '') + (a.KasMasuk ? rr('Tambah modal', '+' + rp(a.KasMasuk)) : '') +
+    (a.KasKeluar ? rr('Pengeluaran dari laci', '−' + rp(a.KasKeluar)) : '') + (a.Setoran ? rr('Setoran', '−' + rp(a.Setoran)) : '') +
+    '<div class="kt-garis"><span>Kas seharusnya</span><strong class="angka">' + esc(rp(a.KasSeharusnya)) + '</strong></div>' +
     '<div><span>Uang fisik</span><strong class="angka">' + esc(rp(fisik)) + '</strong></div>' +
     '<div><span>Selisih</span><strong class="angka ' + kelasSelisih(sel) + '">' + esc(teksSelisih(sel)) + '</strong></div>';
 }
+function infoTutupKas(a) { return a.NoSesi + ' · dibuka ' + a.DibukaOleh + ', ' + fmtJamWit(a.Mulai) + ' · modal awal ' + rp(a.ModalAwal) + '. Hitung semua uang di laci, lalu isi jumlahnya.'; }
 function bukaTutupKas() {
   const a = KS.data && KS.data.aktif;
   if (!a) return;
   $('form-kas-tutup').reset();
-  $('kt-info').textContent = a.NoSesi + ' · dibuka ' + a.DibukaOleh + ', ' + fmtJamWit(a.Mulai) + ' · modal awal ' + rp(a.ModalAwal) + '. Hitung semua uang di laci, lalu isi jumlahnya.';
+  $('kt-info').textContent = infoTutupKas(a);
   $('kt-pecahan').innerHTML = PECAHAN.map(function (n) {
     return '<label class="kt-item"><span>' + esc(ribu(n)) + '<small>' + (n >= 2000 ? 'lembar' : n === 1000 ? 'lembar/keping' : 'keping') + '</small></span><input class="input" type="number" min="0" step="1" inputmode="numeric" data-nilai="' + n + '" aria-label="Jumlah ' + esc(rp(n)) + '"></label>';
   }).join('');
@@ -5222,7 +5252,12 @@ $('form-kas-tutup').addEventListener('submit', function (e) {
     gagal(er);
   }).finally(function () { tombolMuat(btn, false); });
 });
-$('btn-kas-aksi').addEventListener('click', function () { if (KS.data && KS.data.aktif) bukaTutupKas(); else bukaFormKas(); });
+$('btn-kas-aksi').addEventListener('click', function () {
+  if (!(KS.data && KS.data.aktif)) return bukaFormKas();
+  bukaTutupKas();
+  // ambil angka terbaru dari server (transaksi dari perangkat lain ikut terhitung)
+  if (navigator.onLine) panggil('statusKas').then(function (d) { terapkanKas(d); if (d.aktif) { $('kt-info').textContent = infoTutupKas(d.aktif); perbaruiBandingKas(); } }).catch(function () {});
+});
 $('btn-kas-mutasi').addEventListener('click', bukaMutasiKas);
 
 // Laporan tutup kas (layar, dialog cetak, atau printer thermal)
