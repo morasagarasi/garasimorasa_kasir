@@ -1534,7 +1534,7 @@ $('aktif-isi').addEventListener('click', function (e) {
 
 
 // ===== BLOK: M3_MEJA =====
-const MJ = { area: 'Semua', dipilih: '', atur: false, posisi: {}, terpilih: '' };
+const MJ = { area: 'Semua', dipilih: '', atur: false, posisi: {}, terpilih: '', multi: false, pilihan: [] };
 let geserMeja = null;
 // Ukuran bawaan per bentuk: [lebar, tinggi, kelengkungan sudut %]
 const BENTUK_MEJA = { Kotak: [100, 100, 12], Panjang: [180, 90, 10], Bulat: [100, 100, 50], Kapsul: [170, 80, 50] };
@@ -1673,6 +1673,10 @@ HALAMAN.m3 = {
       area.map(function (a) { return '<button type="button" data-area="' + esc(a.ID) + '"' + (MJ.area === a.ID ? ' class="aktif"' : '') + '>' + esc(a.NamaArea) + '</button>'; }).join('');
     $('btn-m3-atur').hidden = !boleh('m13') || MJ.atur || !(S.master.meja || []).length;
     $('m3-atur-bar').hidden = !MJ.atur;
+    if (MJ.atur && MJ.multi) keluarMulti(true);
+    $('btn-m3-multi').hidden = MJ.atur || MJ.multi || !(S.master.meja || []).length;
+    MJ.pilihan = MJ.pilihan.filter(function (id) { return S.peta.meja[id] && bisaDireservasi(S.peta.meja[id]); });
+    infoMulti();
     if (MJ.atur && !S.peta.meja[MJ.terpilih]) MJ.terpilih = '';
     if (MJ.atur) infoAtur();
     const urut = function (a, b) { return String(a.NomorMeja).localeCompare(String(b.NomorMeja), 'id', { numeric: true }); };
@@ -1691,7 +1695,8 @@ HALAMAN.m3 = {
       if (m.GabungKeMejaID) info = 'Gabung ' + esc(namaMeja(m.GabungKeMejaID));
       const pos = posMeja(m), u = ukuranMeja(m);
       u.rot = pos.r;
-      return '<button type="button" class="meja meja-' + u.b.toLowerCase() + ' ' + (lunas ? 'st-lunas' : kelas[m.Status] || 'st-kosong') + (MJ.dipilih === m.ID && !MJ.atur ? ' dipilih' : '') + (MJ.atur && MJ.terpilih === m.ID ? ' terpilih' : '') +
+      const ditandai = MJ.multi && MJ.pilihan.indexOf(m.ID) > -1;
+      return '<button type="button" class="meja meja-' + u.b.toLowerCase() + ' ' + (lunas ? 'st-lunas' : kelas[m.Status] || 'st-kosong') + (MJ.dipilih === m.ID && !MJ.atur && !MJ.multi ? ' dipilih' : '') + (MJ.atur && MJ.terpilih === m.ID ? ' terpilih' : '') + (ditandai ? ' multi-pilih' : '') + (MJ.multi && !ditandai && !bisaDireservasi(m) ? ' multi-mati' : '') +
         '" data-meja="' + esc(m.ID) + '" style="' + gayaMeja(u, pos.x, pos.y) + '"' + (MJ.atur ? ' aria-label="Atur meja ' + esc(m.NomorMeja) + '"' : '') +
         '>' + isiMeja(u, '<span class="meja-no">' + esc(m.NomorMeja) + '</span><span class="meja-info">' + info + '</span>') + '</button>';
     };
@@ -1745,10 +1750,132 @@ HALAMAN.m3 = {
   }
 };
 $('m3-area').addEventListener('click', function (e) { const b = e.target.closest('[data-area]'); if (b) { MJ.area = b.getAttribute('data-area'); HALAMAN.m3.render(); } });
+// ---------- Pilih beberapa meja (reservasi rombongan) ----------
+// Masuk mode: ketuk dua kali / klik ganda sebuah meja, tekan lama (HP), atau tombol "Pilih beberapa meja".
+function bisaDireservasi(m) {
+  if (!m || m.GabungKeMejaID) return false;
+  if (HALAMAN.m3.pesananMeja(m) || mejaSudahBayar(m)) return false;
+  return m.Status === 'Kosong' || m.Status === 'Reservasi';
+}
+function infoMulti() {
+  $('m3-multi-bar').hidden = !MJ.multi;
+  $('m3').classList.toggle('mode-multi', MJ.multi);
+  if (!MJ.multi) return;
+  const dipilih = MJ.pilihan.map(function (id) { return S.peta.meja[id]; }).filter(Boolean)
+    .sort(function (a, b) { return String(a.NomorMeja).localeCompare(String(b.NomorMeja), 'id', { numeric: true }); });
+  const kursi = dipilih.reduce(function (t, m) { return t + num(m.Kapasitas); }, 0);
+  const adaRes = dipilih.some(function (m) { return m.Status === 'Reservasi'; });
+  $('m3-multi-jml').textContent = dipilih.length;
+  $('m3-multi-judul').textContent = dipilih.length ? dipilih.length + ' meja dipilih · ' + kursi + ' kursi' : 'Pilih meja untuk reservasi';
+  $('m3-multi-sub').textContent = dipilih.length ? 'Meja ' + dipilih.map(function (m) { return m.NomorMeja; }).join(', ') : 'Ketuk meja kosong untuk memilih, ketuk lagi untuk membatalkan.';
+  $('btn-m3-multi-reservasi').disabled = !dipilih.length;
+  $('btn-m3-multi-hapus').hidden = !adaRes;
+}
+function masukMulti(id) {
+  MJ.multi = true;
+  MJ.dipilih = '';
+  MJ.pilihan = [];
+  if (id) tandaiMulti(id, true);
+  HALAMAN.m3.render();
+}
+function keluarMulti(diam) {
+  MJ.multi = false;
+  MJ.pilihan = [];
+  if (!diam) HALAMAN.m3.render();
+}
+function tandaiMulti(id, pesanBila) {
+  const m = S.peta.meja[id];
+  if (!m) return;
+  const i = MJ.pilihan.indexOf(id);
+  if (i > -1) { MJ.pilihan.splice(i, 1); return; }
+  if (!bisaDireservasi(m)) {
+    if (pesanBila !== false) toast('Meja ' + m.NomorMeja + (m.GabungKeMejaID ? ' sedang digabung' : ' sedang terisi') + ', tidak bisa direservasi.', 'error');
+    return;
+  }
+  MJ.pilihan.push(id);
+}
+let ketukMeja = { id: '', t: 0, gulir: 0 }, tahanMeja = null, abaikanKlikMeja = false;
 $('m3-denah').addEventListener('click', function (e) {
   if (MJ.atur) return;
   const b = e.target.closest('[data-meja]');
-  if (b) { MJ.dipilih = b.getAttribute('data-meja'); HALAMAN.m3.render(); if (window.innerWidth < 1024) $('m3-detail').scrollIntoView({ behavior: 'smooth' }); }
+  if (!b) return;
+  if (abaikanKlikMeja) { abaikanKlikMeja = false; return; }
+  const id = b.getAttribute('data-meja');
+  if (MJ.multi) { tandaiMulti(id); HALAMAN.m3.render(); return; }
+  const kini = Date.now();
+  // Ketuk/klik dua kali pada meja yang sama → mode pilih beberapa meja
+  if (ketukMeja.id === id && kini - ketukMeja.t < 350) {
+    clearTimeout(ketukMeja.gulir);
+    ketukMeja = { id: '', t: 0, gulir: 0 };
+    masukMulti(id);
+    return;
+  }
+  clearTimeout(ketukMeja.gulir);
+  ketukMeja = { id: id, t: kini, gulir: 0 };
+  MJ.dipilih = id;
+  HALAMAN.m3.render();
+  if (window.innerWidth < 1024) ketukMeja.gulir = setTimeout(function () { $('m3-detail').scrollIntoView({ behavior: 'smooth' }); }, 360);
+});
+// Tekan lama (±0,5 detik) di HP → mode pilih beberapa meja
+$('m3-denah').addEventListener('pointerdown', function (e) {
+  if (MJ.atur || MJ.multi) return;
+  const b = e.target.closest('[data-meja]');
+  if (!b) return;
+  const x0 = e.clientX, y0 = e.clientY;
+  clearTimeout(tahanMeja && tahanMeja.t);
+  tahanMeja = { x: x0, y: y0, t: setTimeout(function () {
+    tahanMeja = null;
+    abaikanKlikMeja = true;
+    clearTimeout(ketukMeja.gulir);
+    if (navigator.vibrate) { try { navigator.vibrate(25); } catch (err) { /* abaikan */ } }
+    masukMulti(b.getAttribute('data-meja'));
+  }, 520) };
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+  $('m3-denah').addEventListener(ev, function () { if (tahanMeja) { clearTimeout(tahanMeja.t); tahanMeja = null; } });
+});
+$('m3-denah').addEventListener('pointermove', function (e) {
+  if (tahanMeja && (Math.abs(e.clientX - tahanMeja.x) > 10 || Math.abs(e.clientY - tahanMeja.y) > 10)) { clearTimeout(tahanMeja.t); tahanMeja = null; }
+});
+$('m3-denah').addEventListener('contextmenu', function (e) { if (e.target.closest('[data-meja]') && !MJ.atur) e.preventDefault(); });
+$('btn-m3-multi').addEventListener('click', function () { masukMulti(''); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && MJ.multi && !document.querySelector('.modal:not([hidden])')) keluarMulti(); });
+$('btn-m3-multi-batal').addEventListener('click', function () { keluarMulti(); });
+$('btn-m3-multi-reservasi').addEventListener('click', function () {
+  const ids = MJ.pilihan.slice();
+  if (!ids.length) return;
+  const nomor = ids.map(function (id) { return S.peta.meja[id].NomorMeja; }).sort(function (a, b) { return String(a).localeCompare(String(b), 'id', { numeric: true }); });
+  const kursi = ids.reduce(function (t, id) { return t + num(S.peta.meja[id].Kapasitas); }, 0);
+  const lama = ids.map(function (id) { return S.peta.meja[id]; }).filter(function (m) { return m.Status === 'Reservasi'; });
+  konfirmasi({
+    judul: 'Reservasi ' + (ids.length > 1 ? ids.length + ' meja' : 'meja ' + nomor[0]),
+    pesan: 'Meja ' + nomor.join(', ') + ' · ' + kursi + ' kursi.' + (lama.length ? ' Catatan reservasi lama pada meja ' + lama.map(function (m) { return m.NomorMeja; }).join(', ') + ' akan diganti.' : ''),
+    ya: 'Simpan reservasi', bahaya: false,
+    input: { label: 'Jam dan nama pemesan (mis. 19.00 · Bu Sari)', wajib: true }
+  }).then(function (catatan) {
+    if (!catatan) return;
+    const btn = $('btn-m3-multi-reservasi');
+    tombolMuat(btn, true);
+    panggil('reservasiBanyak', { ids: ids, catatan: catatan }).then(function (h) {
+      toast('Reservasi disimpan untuk ' + h.jumlah + ' meja.', 'sukses');
+      keluarMulti(true);
+      return panggil('pantau').then(terapkanPantau);
+    }).catch(gagal).finally(function () { tombolMuat(btn, false); });
+  });
+});
+$('btn-m3-multi-hapus').addEventListener('click', function () {
+  const res = MJ.pilihan.map(function (id) { return S.peta.meja[id]; }).filter(function (m) { return m && m.Status === 'Reservasi'; });
+  if (!res.length) return;
+  konfirmasi({ judul: 'Batalkan reservasi?', pesan: 'Reservasi meja ' + res.map(function (m) { return m.NomorMeja; }).join(', ') + ' dihapus dan meja kembali kosong.', ya: 'Batalkan reservasi' }).then(function (ya) {
+    if (!ya) return;
+    const btn = $('btn-m3-multi-hapus');
+    tombolMuat(btn, true);
+    panggil('reservasiBanyak', { ids: res.map(function (m) { return m.ID; }), batal: true }).then(function (h) {
+      toast('Reservasi ' + h.jumlah + ' meja dibatalkan.', 'sukses');
+      keluarMulti(true);
+      return panggil('pantau').then(terapkanPantau);
+    }).catch(gagal).finally(function () { tombolMuat(btn, false); });
+  });
 });
 $('m3-denah').addEventListener('pointerdown', function (e) {
   if (!MJ.atur) return;

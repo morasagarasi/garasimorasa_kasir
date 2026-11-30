@@ -1905,3 +1905,32 @@ textarea.input::placeholder { font-size: 14px; }
   #btn-opname, #btn-bahan-tambah { flex: 1 1 0; }
 }
 /* ===== AKHIR BLOK: PENGATURAN_TOKO ===== */
+
+/* ===== BLOK: MEJA_MULTI ===== */
+/* Pilih beberapa meja sekaligus (reservasi rombongan) */
+.tombol-bahaya-garis { background: var(--surface); color: var(--merah); border-color: #F2C4BE; }
+.tombol-bahaya-garis:hover { background: var(--merah-soft); }
+.bar-multi { position: sticky; top: calc(var(--topbar, 64px) + 8px); z-index: 7; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 14px; border-radius: 18px; background: var(--surface); border: 1.5px solid var(--accent); box-shadow: 0 12px 30px rgba(232, 134, 46, .16); }
+.bm-info { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 260px; }
+.bm-angka { flex: none; min-width: 44px; height: 44px; padding: 0 8px; border-radius: 14px; display: grid; place-items: center; background: var(--accent); color: #fff; font-family: var(--font-judul); font-size: 20px; font-weight: 700; }
+.bm-info p { margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bm-info strong { font-size: 15px; font-weight: 800; }
+.bm-info small { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bm-aksi { display: flex; gap: 8px; flex-wrap: wrap; }
+.bm-aksi .tombol { min-height: 44px; }
+.mode-multi .denah .meja { cursor: pointer; }
+.meja.multi-pilih { border-color: var(--accent) !important; background: var(--accent-soft) !important; box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--accent); z-index: 5; }
+.meja.multi-pilih .meja-no { color: var(--accent-dark, #A85A14); }
+.meja.multi-pilih::after { content: '✓'; position: absolute; top: -10px; right: -10px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 14px; font-weight: 800; box-shadow: 0 0 0 3px var(--surface); transform: rotate(calc(var(--rot, 0deg) * -1)); }
+.meja.multi-mati { opacity: .38; }
+.denah .meja { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@media (max-width: 767px) {
+  .bar-multi { position: fixed; left: 10px; right: 10px; top: auto; bottom: calc(var(--tabbar) + 10px + env(safe-area-inset-bottom)); margin: 0; padding: 10px; }
+  .bm-info { flex: 1 1 100%; }
+  .bm-aksi { flex: 1 1 100%; }
+  .bm-aksi .tombol { flex: 1 1 0; padding: 0 10px; }
+  #btn-m3-multi-batal { flex: 0 0 auto; }
+  .mode-multi .denah-area:last-child { margin-bottom: 150px; }
+  #btn-m3-multi:not([hidden]), #btn-m3-atur:not([hidden]) { flex: 1 1 0; min-width: 0; padding: 0 10px; font-size: 13.5px; }
+}
+/* ===== AKHIR BLOK: MEJA_MULTI ===== */
