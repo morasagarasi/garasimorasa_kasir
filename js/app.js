@@ -1177,7 +1177,12 @@ HALAMAN.m2 = {
   },
   perbaruiInfo: function () {
     const n = semuaPesanan().filter(function (x) { return x.pesanan.TipePesanan !== 'PreOrder'; }).length;
-    $('m2-jumlah-aktif').textContent = n;
+    const el = $('m2-jumlah-aktif'), lama = num(el.textContent);
+    el.textContent = n > 99 ? '99+' : n;
+    el.hidden = !n;
+    $('btn-m2-aktif').setAttribute('aria-label', 'Pesanan aktif: ' + n);
+    // Angka bertambah → badge "berdenyut" sekali supaya kasir sadar ada pesanan baru
+    if (n > lama) { el.classList.remove('badge-naik'); void el.offsetWidth; el.classList.add('badge-naik'); }
     const nilai = $('m2-meja').value;
     isiSelect($('m2-meja'), (S.master.meja || []).slice().sort(function (a, b) { return String(a.NomorMeja).localeCompare(String(b.NomorMeja), 'id', { numeric: true }); }).map(function (m) {
       const st = m.GabungKeMejaID ? ' (gabung ' + namaMeja(m.GabungKeMejaID) + ')' : m.Status === 'Kosong' ? '' : mejaSudahBayar(m) ? ' · sudah bayar' : ' · ' + ({ Terisi: 'terisi', MintaTagihan: 'minta tagihan', Reservasi: 'reservasi' }[m.Status] || '');
@@ -1194,10 +1199,10 @@ HALAMAN.m2 = {
     const aktif = (S.master.menu || []).filter(function (m) { return m.Status === 'Aktif'; });
     const kat = (S.master.kategori || []).slice().sort(function (a, b) { return num(a.Urutan) - num(b.Urutan); })
       .filter(function (k) { return aktif.some(function (m) { return m.KategoriID === k.ID; }); });
-    $('m2-kategori').innerHTML = '<button type="button" class="chip' + (K.kategori === 'Semua' ? ' aktif' : '') + '" data-kat="Semua">Semua ' + aktif.length + '</button>' +
+    $('m2-kategori').innerHTML = '<button type="button" class="chip' + (K.kategori === 'Semua' ? ' aktif' : '') + '" data-kat="Semua">Semua<span class="chip-jml">' + aktif.length + '</span></button>' +
       kat.map(function (k) {
         const n = aktif.filter(function (m) { return m.KategoriID === k.ID; }).length;
-        return '<button type="button" class="chip' + (K.kategori === k.ID ? ' aktif' : '') + '" data-kat="' + esc(k.ID) + '">' + esc(k.NamaKategori) + ' ' + n + '</button>';
+        return '<button type="button" class="chip' + (K.kategori === k.ID ? ' aktif' : '') + '" data-kat="' + esc(k.ID) + '">' + esc(k.NamaKategori) + '<span class="chip-jml">' + n + '</span></button>';
       }).join('');
   },
   renderMenu: function () {
@@ -5708,8 +5713,11 @@ const Publik = {
     const d = PB.data;
     const cari = $('pub-cari').value.trim().toLowerCase();
     const kat = d.kategori.filter(function (k) { return d.menu.some(function (m) { return m.KategoriID === k.ID; }); });
-    $('pub-kategori').innerHTML = '<button type="button" class="chip' + (PB.kategori === 'Semua' ? ' aktif' : '') + '" data-kat="Semua">Semua</button>' +
-      kat.map(function (k) { return '<button type="button" class="chip' + (PB.kategori === k.ID ? ' aktif' : '') + '" data-kat="' + esc(k.ID) + '">' + esc(k.NamaKategori) + '</button>'; }).join('');
+    $('pub-kategori').innerHTML = '<button type="button" class="chip' + (PB.kategori === 'Semua' ? ' aktif' : '') + '" data-kat="Semua">Semua<span class="chip-jml">' + d.menu.length + '</span></button>' +
+      kat.map(function (k) {
+        const n = d.menu.filter(function (m) { return m.KategoriID === k.ID; }).length;
+        return '<button type="button" class="chip' + (PB.kategori === k.ID ? ' aktif' : '') + '" data-kat="' + esc(k.ID) + '">' + esc(k.NamaKategori) + '<span class="chip-jml">' + n + '</span></button>';
+      }).join('');
     const urut = {};
     d.kategori.forEach(function (k, i) { urut[k.ID] = i; });
     const daftar = d.menu.filter(function (m) { return (PB.kategori === 'Semua' || m.KategoriID === PB.kategori) && (!cari || (m.NamaMenu + ' ' + m.Deskripsi).toLowerCase().indexOf(cari) > -1); })

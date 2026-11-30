@@ -1849,6 +1849,16 @@ textarea.input::placeholder { font-size: 14px; }
   .form-toko > .toko-kolom:nth-of-type(2) { align-self: stretch; }
   .form-toko > .toko-kolom:nth-of-type(2) > .panel-simpan { margin-top: auto; }
   .panel-simpan.ps-ubah { bottom: 16px; }
+  /* Dua kolom selalu sama tinggi: kartu terakhir kolom kiri ikut memanjang, panel simpan menempel di dasar kolom kanan */
+  .form-toko > .toko-kolom:nth-of-type(1) { align-self: stretch; }
+  .form-toko > .toko-kolom:nth-of-type(1) > .kartu:last-child { flex: 1 1 auto; }
+}
+@media (min-width: 1200px) {
+  /* Laptop: panel satu baris (status kiri, tombol kanan) supaya ringkas */
+  .panel-simpan { flex-direction: row; align-items: center; gap: 16px; padding: 14px 14px 14px 18px; }
+  .ps-info { flex: 1 1 auto; }
+  .ps-kata small { display: none; }
+  .tombol-simpan { width: auto; flex: none; min-height: 50px; padding: 0 22px; }
 }
 /* HP & tablet: panel jadi bar ringkas di atas menu bawah */
 @media (max-width: 1023px) {
@@ -1931,6 +1941,36 @@ textarea.input::placeholder { font-size: 14px; }
   .bm-aksi .tombol { flex: 1 1 0; padding: 0 10px; }
   #btn-m3-multi-batal { flex: 0 0 auto; }
   .mode-multi .denah-area:last-child { margin-bottom: 150px; }
-  #btn-m3-multi:not([hidden]), #btn-m3-atur:not([hidden]) { flex: 1 1 0; min-width: 0; padding: 0 10px; font-size: 13.5px; }
+}
+/* Kepala Denah: tab area + tombol aksi di baris 1 (tombol mengisi sisa ruang), legenda di baris 2.
+   Layar lebar (>=1360px): semuanya satu baris. */
+#m3 > .kepala-halaman { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
+#m3-area { order: 1; flex: 0 1 auto; min-width: 0; }
+.m3-aksi { order: 2; flex: 1 1 auto; display: flex; gap: 8px; min-width: 0; }
+.m3-aksi .tombol { flex: 1 1 0; min-width: max-content; white-space: nowrap; }
+#m3-legenda { order: 3; flex: 1 1 100%; }
+@media (min-width: 1360px) {
+  #m3-legenda { order: 2; flex: 1 1 auto; }
+  .m3-aksi { order: 3; flex: 0 0 auto; }
+  .m3-aksi .tombol { flex: 0 0 auto; }
+}
+@media (max-width: 767px) {
+  .m3-aksi { flex: 1 1 100%; }
+  .m3-aksi .tombol { min-width: 0; padding: 0 10px; font-size: 13.5px; }
 }
 /* ===== AKHIR BLOK: MEJA_MULTI ===== */
+
+/* ===== BLOK: ANGKA_KATEGORI ===== */
+/* B: kapsul angka di dalam tombol kategori (Kasir & menu digital) */
+.chip { display: inline-flex; align-items: center; gap: 8px; }
+.chip-jml { min-width: 24px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-grid; place-items: center; background: #F1EFEB; color: var(--muted); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; transition: background .15s, color .15s; }
+.chip.aktif .chip-jml { background: var(--accent); color: #fff; }
+.pub-pil .chip.aktif .chip-jml { background: rgba(255, 255, 255, .25); color: #fff; }
+/* A: angka di pojok untuk Pesanan aktif (hanya tampil bila ada pesanan) */
+.tombol-berbadge { position: relative; overflow: visible; }
+.badge-pojok { position: absolute; top: -8px; right: -8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; border: 2px solid var(--surface); box-shadow: 0 3px 8px rgba(232, 134, 46, .35); pointer-events: none; }
+.badge-pojok[hidden] { display: none; }
+.badge-pojok.badge-naik { animation: badge-naik .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes badge-naik { 0% { transform: scale(.4); } 60% { transform: scale(1.25); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .badge-pojok.badge-naik { animation: none; } }
+/* ===== AKHIR BLOK: ANGKA_KATEGORI ===== */
