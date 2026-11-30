@@ -336,14 +336,28 @@ function grafik(id, cfg) {
 
 function cetak(html, kelas) {
   const a = $('area-cetak');
-  a.className = 'area-cetak ' + kelas;
+  const struk = kelas.indexOf('cetak-struk') > -1;
+  const lebar80 = struk && Number(PR.lebar) === 80;
+  a.className = 'area-cetak ' + kelas + (lebar80 ? ' cetak-80' : '');
   a.innerHTML = html;
   const gambar = $$('img', a);
   Promise.all(gambar.map(function (img) {
     return img.complete ? Promise.resolve() : new Promise(function (r) { img.onload = r; img.onerror = r; setTimeout(r, 5000); });
   })).then(function () {
+    // Struk: ukuran halaman = lebar kertas thermal (58/80 mm) x panjang isi, supaya pratinjau & PDF berbentuk struk, bukan A4
+    let gaya = null;
+    if (struk) {
+      a.style.cssText = 'display:block;position:absolute;left:-9999px;top:0;visibility:hidden;width:' + (lebar80 ? 72 : 48) + 'mm;font:' + (lebar80 ? '13.6px' : '9.2px') + "/1.4 'Courier New',Courier,monospace;white-space:pre";
+      const isi = a.querySelector('div'), logo = a.querySelector('img');
+      const logoMm = logo && logo.naturalWidth ? 8.5 * logo.naturalHeight / logo.naturalWidth + 1.5 : 0;
+      const tinggiMm = Math.ceil((isi ? isi.scrollHeight : a.scrollHeight) * 25.4 / 96 + logoMm) + 8;
+      a.style.cssText = '';
+      gaya = document.createElement('style');
+      gaya.textContent = '@media print{@page{size:' + (lebar80 ? 80 : 58) + 'mm ' + Math.max(60, tinggiMm) + 'mm;margin:3mm 0}}';
+      document.head.appendChild(gaya);
+    }
     window.print();
-    setTimeout(function () { a.innerHTML = ''; }, 500);
+    setTimeout(function () { a.innerHTML = ''; if (gaya) gaya.remove(); }, 500);
   });
 }
 function logoSrc() { return $('logo-sumber').getAttribute('src'); }

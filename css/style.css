@@ -569,7 +569,8 @@ a { color: var(--accent-dark); }
   body > *:not(.area-cetak) { display: none !important; }
   .area-cetak { display: block !important; color: #000; }
   /* 32 karakter per baris harus muat di area cetak printer 58 mm (±48 mm) tanpa terpotong/terlipat */
-  .cetak-struk { width: 48mm; font: 9.2px/1.4 'Courier New', Courier, monospace; white-space: pre; overflow: hidden; }
+  .cetak-struk { width: 48mm; margin: 0 auto; font: 9.2px/1.4 'Courier New', Courier, monospace; white-space: pre; overflow: hidden; }
+  .cetak-struk.cetak-80 { width: 72mm; font-size: 13.6px; }
   .cetak-logo { display: block; width: 8.5mm; height: auto; margin: 0 auto 1.5mm; filter: none; }
   .cetak-a4 { width: 100%; }
   .cetak-qr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8mm; }
@@ -1827,7 +1828,7 @@ textarea.input::placeholder { font-size: 14px; }
 .judul-bagian { grid-column: 1 / -1; margin: 14px 2px 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 /* Panel simpan: di ujung kolom kanan; begitu ada perubahan, panel menempel di bawah layar */
 .form-toko .toko-kolom > .kartu:has(+ .panel-simpan) { margin-bottom: 12px; }
-.panel-simpan { position: relative; bottom: calc(var(--tabbar) + 10px + env(safe-area-inset-bottom)); z-index: 6; display: flex; flex-direction: column; gap: 18px; padding: 22px 22px 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(20, 20, 20, .08); transition: border-color .2s, background .2s, box-shadow .2s; }
+.panel-simpan { position: relative; z-index: 6; display: flex; flex-direction: column; gap: 18px; padding: 22px 22px 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(20, 20, 20, .08); transition: border-color .2s, background .2s, box-shadow .2s; }
 .ps-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ps-tanda { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: #E7F7EE; color: #0E6B3D; transition: background .2s, color .2s; }
 .ps-tanda .ikon { width: 22px; height: 22px; }
@@ -1838,7 +1839,7 @@ textarea.input::placeholder { font-size: 14px; }
 .tombol-simpan .ikon { width: 20px; height: 20px; }
 .tombol-simpan:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(20, 20, 20, .22); }
 .tombol-simpan:active { transform: translateY(0); }
-.panel-simpan.ps-ubah { position: sticky; border-color: #F3C98F; background: linear-gradient(180deg, var(--accent-soft), var(--surface) 75%); box-shadow: 0 14px 34px rgba(232, 134, 46, .18); }
+.panel-simpan.ps-ubah { position: sticky; bottom: calc(var(--tabbar) + 10px + env(safe-area-inset-bottom)); border-color: #F3C98F; background: linear-gradient(180deg, var(--accent-soft), var(--surface) 75%); box-shadow: 0 14px 34px rgba(232, 134, 46, .18); }
 .panel-simpan.ps-ubah .ps-tanda { background: var(--accent); color: #fff; animation: ps-denyut 1.8s ease-in-out infinite; }
 .panel-simpan.ps-ubah .tombol-simpan { background: var(--accent); color: #fff; box-shadow: 0 8px 20px rgba(232, 134, 46, .38); }
 @keyframes ps-denyut { 0%, 100% { box-shadow: 0 0 0 0 rgba(232, 134, 46, .45); } 50% { box-shadow: 0 0 0 7px rgba(232, 134, 46, 0); } }
@@ -1846,7 +1847,8 @@ textarea.input::placeholder { font-size: 14px; }
 @media (min-width: 1024px) {
   .form-toko { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-toko > .toko-kolom:nth-of-type(2) { align-self: stretch; }
-  .form-toko > .toko-kolom:nth-of-type(2) > .panel-simpan { margin-top: auto; bottom: 16px; }
+  .form-toko > .toko-kolom:nth-of-type(2) > .panel-simpan { margin-top: auto; }
+  .panel-simpan.ps-ubah { bottom: 16px; }
 }
 /* HP & tablet: panel jadi bar ringkas di atas menu bawah */
 @media (max-width: 1023px) {
