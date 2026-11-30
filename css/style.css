@@ -1826,7 +1826,8 @@ textarea.input::placeholder { font-size: 14px; }
 .form-toko .kartu { margin: 0; }
 .judul-bagian { grid-column: 1 / -1; margin: 14px 2px 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 /* Panel simpan: di ujung kolom kanan; begitu ada perubahan, panel menempel di bawah layar */
-.panel-simpan { position: relative; bottom: calc(var(--tabbar) + 10px + env(safe-area-inset-bottom)); z-index: 6; display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(20, 20, 20, .08); transition: border-color .2s, background .2s, box-shadow .2s; }
+.form-toko .toko-kolom > .kartu:has(+ .panel-simpan) { margin-bottom: 12px; }
+.panel-simpan { position: relative; bottom: calc(var(--tabbar) + 10px + env(safe-area-inset-bottom)); z-index: 6; display: flex; flex-direction: column; gap: 18px; padding: 22px 22px 22px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 12px 32px rgba(20, 20, 20, .08); transition: border-color .2s, background .2s, box-shadow .2s; }
 .ps-info { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .ps-tanda { flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center; background: #E7F7EE; color: #0E6B3D; transition: background .2s, color .2s; }
 .ps-tanda .ikon { width: 22px; height: 22px; }
