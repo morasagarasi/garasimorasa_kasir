@@ -19,7 +19,7 @@ function esc(v) {
   });
 }
 function num(v) { const n = Number(v); return isFinite(n) ? n : 0; }
-function rp(n) { return 'Rp ' + Math.round(num(n)).toLocaleString('id-ID'); }
+function rp(n) { return 'Rp ' + Math.round(num(n)).toLocaleString('id-ID'); }   // negatif: "Rp -99.100"
 function ribu(n) { return Math.round(num(n)).toLocaleString('id-ID'); }
 function bacaRupiah(v) { return Number(String(v || '').replace(/[^\d]/g, '')) || 0; }
 function pad(n) { return ('0' + n).slice(-2); }
@@ -1188,7 +1188,7 @@ HALAMAN.m1 = {
       const maksJam = Math.max.apply(null, jam.map(function (j) { return Math.max(d.jamHariIni[j], d.jamKemarin[j]); }).concat([1]));
       wadah.insertAdjacentHTML('beforeend', '<div class="jam-css" role="img" aria-label="Penjualan per jam">' + jam.map(function (j) {
         return '<div class="jc-kolom" title="Pukul ' + pad(j) + '.00 · hari ini ' + rp(d.jamHariIni[j]) + ' · kemarin ' + rp(d.jamKemarin[j]) + '"><div class="jc-batang"><span class="jc-kemarin" style="height:' + (d.jamKemarin[j] / maksJam * 100) + '%"></span><span class="jc-hari" style="height:' +
-          (d.jamHariIni[j] / maksJam * 100) + '%"></span></div><span class="jc-label">' + pad(j) + '</span></div>';
+          (d.jamHariIni[j] / maksJam * 100) + '%"></span></div><span class="jc-label' + (j % 3 ? ' jc-label-minor' : '') + '">' + pad(j) + '</span></div>';
       }).join('') + '</div>');
     });
   }
@@ -1354,7 +1354,7 @@ HALAMAN.m2 = {
         '<span class="stepper stepper-kecil"><button type="button" data-aksi="kurang" data-i="' + i + '" aria-label="Kurangi"><svg class="ikon"><use href="#i-kurang"/></svg></button><span>' + d.qty +
         '</span><button type="button" data-aksi="tambah" data-i="' + i + '" aria-label="Tambah"><svg class="ikon"><use href="#i-tambah"/></svg></button></span>' +
         '<span class="item-harga">' + esc(ribu(d.harga * d.qty)) + '</span></div>';
-    }).join('') : '<p class="kosong-kecil">' + (K.terkirim.length ? 'Ketuk menu untuk menambah pesanan.' : 'Belum ada item. Ketuk menu di kiri.') + '</p>';
+    }).join('') : '<p class="kosong-kecil">' + (K.terkirim.length ? 'Ketuk menu untuk menambah pesanan.' : 'Belum ada item. Pilih menu untuk menambah pesanan.') + '</p>';
     const t = hitungTotal(this.itemSemua(), $('m2-diskon').value);
     $('m2-subtotal').textContent = ribu(t.Subtotal);
     $('m2-diskon-nilai').textContent = t.NilaiDiskon ? '-' + ribu(t.NilaiDiskon) : '0';

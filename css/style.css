@@ -2023,3 +2023,7 @@ textarea.input::placeholder { font-size: 14px; }
 }
 /* Popup terbuka: halaman di belakang tidak ikut tergulir */
 body.modal-terbuka { overflow: hidden; overscroll-behavior: contain; }
+/* Grafik per jam di layar sempit: label tiap 3 jam saja supaya tidak berdempetan */
+@media (max-width: 700px) { .jc-label-minor { visibility: hidden; } }
+/* Kartu statistik: label satu baris supaya angka di semua kartu sejajar */
+.stat-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
