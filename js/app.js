@@ -4252,7 +4252,14 @@ HALAMAN.m11 = {
     $('m11-periode').title = fmtTanggal(d.dari) + ' – ' + fmtTanggal(d.sampai);
     $('m11-total').textContent = rp(d.penjualan);
     const perKat = d.penjualanPerKategori || {};
-    $('m11-jml-kategori').textContent = ribu(d.produkTerjual || 0) + ' porsi terjual · pajak terkumpul ' + rp(d.pajak);
+    // Penjualan bersih = yang dibayar pelanggan dikurangi pajak (pajak milik pemda, bukan pendapatan cafe)
+    $('m11-total-label').textContent = num(d.pajak) ? 'Penjualan bersih (tanpa pajak)' : 'Total penjualan';
+    $('m11-jml-kategori').textContent = (num(d.pajak) ? 'Dibayar pelanggan ' + rp(num(d.penjualan) + num(d.pajak)) + ' · pajak ' + rp(d.pajak) + ' · ' : '') + ribu(d.produkTerjual || 0) + ' porsi terjual';
+    // Per kategori memakai harga menu (bisa termasuk pajak & sebelum diskon) → jelaskan bila jumlahnya beda dengan penjualan bersih
+    const totKat = Object.keys(perKat).reduce(function (t, k) { return t + num(perKat[k]); }, 0);
+    const termasuk = S.pengaturan.HargaTermasukPajak === 'Ya';
+    $('m11-kat-catatan').hidden = !totKat || Math.round(totKat) === Math.round(num(d.penjualan));
+    $('m11-kat-catatan').textContent = 'Total per kategori ' + rp(totKat) + ' memakai harga menu' + (termasuk && num(d.pajak) ? ' (sudah termasuk pajak' : ' (') + (termasuk && num(d.pajak) ? ', ' : '') + 'sebelum diskon), jadi bisa berbeda dengan penjualan bersih ' + rp(d.penjualan) + '.';
     $('m11-jml-transaksi').textContent = ribu(d.transaksi) + ' transaksi · rata-rata ' + rp(d.rataNota) + ' / nota' + (d.refund && d.refund.jumlah ? ' · ' + d.refund.jumlah + ' refund (' + rp(d.refund.nilai) + ')' : '');
     daftarMeter($('m11-per-kategori'), perKat, function (k) { return String(k).replace(' [CONTOH]', ''); });
     // Tiga angka inti setelah total penjualan: laba kotor → pengeluaran → laba bersih
