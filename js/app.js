@@ -4439,10 +4439,11 @@ $('form-toko').addEventListener('submit', function (e) {
 });
 // Penanda "ada perubahan yang belum disimpan" di bar simpan Pengaturan
 function tokoBelumSimpan(ya) {
-  $('bar-toko').classList.toggle('bar-ubah', !!ya);
-  $('st-belum').innerHTML = ya
-    ? '<svg class="ikon"><use href="#i-awas"/></svg><span><span class="panjang">Ada perubahan yang belum disimpan</span><span class="pendek">Belum disimpan</span></span>'
-    : '<svg class="ikon"><use href="#i-cek"/></svg><span><span class="panjang">Semua pengaturan tersimpan</span><span class="pendek">Tersimpan</span></span>';
+  const el = $('bar-toko');
+  el.classList.toggle('ps-ubah', !!ya);
+  el.querySelector('.ps-tanda use').setAttribute('href', ya ? '#i-awas' : '#i-cek');
+  $('st-belum').innerHTML = ya ? '<span class="panjang">Ada perubahan belum disimpan</span><span class="pendek">Belum disimpan</span>' : '<span class="panjang">Semua pengaturan tersimpan</span><span class="pendek">Tersimpan</span>';
+  $('st-belum-sub').textContent = ya ? 'Tekan Simpan pengaturan agar perubahan berlaku.' : 'Ubah isian di halaman ini, lalu simpan sekaligus di sini.';
 }
 ['input', 'change'].forEach(function (ev) {
   $('form-toko').addEventListener(ev, function (e) { if (e.target.id && e.target.id.indexOf('st-') === 0) tokoBelumSimpan(true); });
