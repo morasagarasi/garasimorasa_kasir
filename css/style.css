@@ -1875,6 +1875,9 @@ textarea.input::placeholder { font-size: 14px; }
   /* Dua kolom selalu sama tinggi: kartu terakhir kolom kiri ikut memanjang, panel simpan menempel di dasar kolom kanan */
   .form-toko > .toko-kolom:nth-of-type(1) { align-self: stretch; }
   .form-toko > .toko-kolom:nth-of-type(1) > .kartu:last-child { flex: 1 1 auto; }
+  /* Kartu di atas panel simpan ikut memanjang → tidak ada ruang kosong lebar di antara kartu dan panel */
+  .form-toko .kartu-isi-kolom { flex: 1 1 auto; margin-bottom: 0 !important; }
+  .form-toko .panel-simpan { flex: none; }
 }
 @media (min-width: 1200px) {
   /* Laptop: panel satu baris (status kiri, tombol kanan) supaya ringkas */
