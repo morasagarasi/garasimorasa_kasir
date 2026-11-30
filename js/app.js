@@ -256,6 +256,45 @@ document.addEventListener('input', function (e) { if (e.target.classList && e.ta
 
 function bukaModal(id) { $(id).hidden = false; const f = $(id).querySelector('input:not([type=hidden]),select'); if (f && window.innerWidth > 600) setTimeout(function () { f.focus(); }, 50); }
 function tutupModal(id) { $(id).hidden = true; }
+// Popup: kunci gulir halaman belakang, Esc = tutup, fokus berputar di dalam popup, fokus kembali ke tombol pembuka.
+// Dipantau lewat atribut hidden, jadi berlaku juga untuk popup yang dibuka/ditutup tanpa bukaModal/tutupModal.
+const MODAL = { tumpuk: [] };
+(function () {
+  const sinkron = function (m) {
+    const i = MODAL.tumpuk.findIndex(function (x) { return x.el === m; });
+    if (!m.hidden && i < 0) MODAL.tumpuk.push({ el: m, asal: document.activeElement });
+    if (m.hidden && i > -1) {
+      const x = MODAL.tumpuk.splice(i, 1)[0];
+      if (!MODAL.tumpuk.length && x.asal && x.asal !== document.body && document.contains(x.asal) && x.asal.offsetParent) { try { x.asal.focus({ preventScroll: true }); } catch (e) { /* abaikan */ } }
+    }
+    document.body.classList.toggle('modal-terbuka', MODAL.tumpuk.length > 0);
+  };
+  const pantau = new MutationObserver(function (daftar) { daftar.forEach(function (d) { sinkron(d.target); }); });
+  $$('.modal').forEach(function (m) { pantau.observe(m, { attributes: true, attributeFilter: ['hidden'] }); if (!m.hidden) sinkron(m); });
+  const bisaFokus = function (m) {
+    return Array.from(m.querySelectorAll('button, [href], input:not([type=hidden]), select, textarea, [tabindex]:not([tabindex="-1"])'))
+      .filter(function (n) { return !n.disabled && n.offsetParent !== null; });
+  };
+  document.addEventListener('keydown', function (e) {
+    const atas = MODAL.tumpuk.length ? MODAL.tumpuk[MODAL.tumpuk.length - 1].el : null;
+    if (!atas) {
+      if (e.key === 'Escape') { const sh = document.querySelector('.sheet:not([hidden])'); if (sh) { e.preventDefault(); sh.hidden = true; } }
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (e.defaultPrevented || document.querySelector('.pl-pop.tampil')) return;   // daftar pilihan yang terbuka ditutup lebih dulu
+      const x = atas.id === 'modal-konfirmasi' ? $('btn-konf-batal') : atas.querySelector('[data-tutup]');
+      if (x) { e.preventDefault(); x.click(); }   // popup wajib (tanpa tombol tutup) tidak bisa ditutup dengan Esc
+    } else if (e.key === 'Tab') {
+      const el = bisaFokus(atas);
+      if (!el.length) return;
+      const a = el[0], z = el[el.length - 1];
+      if (!atas.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+      else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+      else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+    }
+  });
+})();
 document.addEventListener('click', function (e) {
   const t = e.target.closest('[data-tutup]');
   if (t) { tutupModal(t.getAttribute('data-tutup')); return; }
@@ -3487,6 +3526,7 @@ HALAMAN.m7 = {
     $('m7-total').textContent = rp(d.totalPiutang);
     $('m7-total-sub').textContent = d.daftar.filter(function (x) { return x.sisaPiutang > 0; }).length + ' pelanggan';
     $('m7-lewat').textContent = rp(d.piutangLewat);
+    $('m7-lewat').closest('.stat').classList.toggle('stat-merah', num(d.piutangLewat) > 0);   // merah hanya bila memang ada yang lewat tempo
     $('m7-jumlah').textContent = d.daftar.length;
     $('btn-m7-hapus').hidden = !adminKah();
     const cari = $('cari-pelanggan').value.trim().toLowerCase();
@@ -3896,7 +3936,9 @@ HALAMAN.m9 = {
     const bahan = S.master.bahan || [];
     $('m9-jumlah').textContent = bahan.length;
     $('m9-menipis').textContent = bahan.filter(function (b) { return num(b.Stok) > 0 && num(b.Stok) <= num(b.StokMinimum); }).length;
-    $('m9-habis').textContent = bahan.filter(function (b) { return num(b.Stok) <= 0; }).length;
+    const nHabis = bahan.filter(function (b) { return num(b.Stok) <= 0; }).length;
+    $('m9-habis').textContent = nHabis;
+    $('m9-habis').closest('.stat').classList.toggle('stat-merah', nHabis > 0);
     const cari = $('cari-bahan').value.trim().toLowerCase();
     const daftar = bahan.filter(function (b) { return !cari || b.NamaBahan.toLowerCase().indexOf(cari) > -1; })
       .sort(function (a, b) { return (num(a.Stok) / Math.max(1, num(a.StokMinimum))) - (num(b.Stok) / Math.max(1, num(b.StokMinimum))); });
