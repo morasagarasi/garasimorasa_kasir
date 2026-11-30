@@ -1878,21 +1878,26 @@ textarea.input::placeholder { font-size: 14px; }
 }
 @media (min-width: 1200px) {
   /* Laptop: panel satu baris (status kiri, tombol kanan) supaya ringkas */
-  .panel-simpan { flex-direction: row; align-items: center; gap: 16px; padding: 14px 14px 14px 18px; }
+  /* Jarak tepi sama rata di keempat sisi; ikon status & tombol sama tinggi; sudut tombol sejajar sudut panel */
+  .panel-simpan { flex-direction: row; align-items: center; gap: 16px; padding: 12px; border-radius: 22px; }
   .ps-info { flex: 1 1 auto; }
+  .ps-tanda { width: 48px; height: 48px; border-radius: 12px; }
   .ps-kata small { display: none; }
-  .tombol-simpan { width: auto; flex: none; min-height: 50px; padding: 0 22px; }
+  .tombol-simpan { width: auto; flex: none; height: 48px; min-height: 48px; padding: 0 22px; border-radius: 12px; box-shadow: none; }
+  .tombol-simpan:hover { box-shadow: 0 6px 14px rgba(20, 20, 20, .16); }
+  .panel-simpan.ps-ubah .tombol-simpan { box-shadow: none; }
 }
 /* HP & tablet: panel jadi bar ringkas di atas menu bawah */
 @media (max-width: 1023px) {
-  .panel-simpan { flex-direction: row; align-items: center; gap: 10px; padding: 10px 10px 10px 12px; border-radius: 18px; background: rgba(255, 255, 255, .95); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); }
+  .panel-simpan { flex-direction: row; align-items: center; gap: 10px; padding: 8px; border-radius: 18px; background: rgba(255, 255, 255, .95); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); }
   .panel-simpan.ps-ubah { background: rgba(253, 241, 228, .97); }
   .ps-info { flex: 1; }
-  .ps-tanda { width: 34px; height: 34px; border-radius: 11px; }
+  .ps-tanda { width: 44px; height: 44px; border-radius: 11px; }
   .ps-tanda .ikon { width: 18px; height: 18px; }
   .ps-kata strong { font-size: 13px; line-height: 1.25; }
   .ps-kata small { display: none; }
-  .tombol-simpan { width: auto; flex: none; min-height: 46px; padding: 0 16px; font-size: 14.5px; }
+  .tombol-simpan { width: auto; flex: none; height: 44px; min-height: 44px; padding: 0 16px; font-size: 14.5px; border-radius: 11px; box-shadow: none; }
+  .panel-simpan.ps-ubah .tombol-simpan { box-shadow: none; }
 }
 .panel-simpan .pendek { display: none; }
 @media (max-width: 1023px) {
