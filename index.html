@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Garasi Morasa">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/style.css?v=2026.11.30.18">
+<link rel="stylesheet" href="css/style.css?v=2026.11.30.19">
 </head>
 <body>
 
@@ -592,7 +592,7 @@
         <div class="kepala-halaman">
           <label class="cari">
             <svg class="ikon"><use href="#i-cari"/></svg>
-            <input id="cari-pelanggan" class="input-polos" type="search" placeholder="Cari nama atau nomor HP" aria-label="Cari pelanggan">
+            <input id="cari-pelanggan" class="input-polos" type="search" placeholder="Cari pelanggan" aria-label="Cari pelanggan">
           </label>
           <button id="btn-m7-tambah" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Pelanggan</button>
         </div>
@@ -651,7 +651,7 @@
         <div id="m8-panel-kategori" class="kartu" hidden>
           <div class="kartu-kepala"><h3 class="kartu-judul">Kategori</h3><button id="btn-kategori-tambah" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Kategori</button></div>
           <div class="tabel-wrap">
-            <table class="tabel tabel-tumpuk">
+            <table class="tabel tabel-tumpuk rk-auto">
               <thead><tr><th>Nama</th><th>Jenis</th><th>Stasiun</th><th class="teks-kanan">Urutan</th><th class="teks-kanan">Jumlah menu</th><th></th></tr></thead>
               <tbody id="tbody-kategori"></tbody>
             </table>
@@ -970,85 +970,94 @@
           <button type="button" data-tab="pengguna">Pengguna</button>
         </div>
 
-        <form id="form-toko" class="grid-2 m13-panel" data-panel="toko" novalidate>
-          <div class="kartu">
-            <h3 class="kartu-judul">Profil toko &amp; struk</h3>
-            <div class="field"><label class="label" for="st-nama">Nama toko</label><input id="st-nama" class="input" type="text" maxlength="60" required></div>
-            <div class="field"><label class="label" for="st-alamat">Alamat</label><input id="st-alamat" class="input" type="text" maxlength="150"></div>
-            <div class="field"><label class="label" for="st-telepon">Telepon</label><input id="st-telepon" class="input" type="tel" maxlength="30"></div>
-            <div class="field"><label class="label" for="st-struk">Catatan kaki struk</label><input id="st-struk" class="input" type="text" maxlength="120"></div>
-            <div class="field">
-              <label class="label" for="st-url">Link aplikasi untuk QR meja</label>
-              <input id="st-url" class="input" type="url" inputmode="url" placeholder="https://username.github.io/garasi-morasa/" autocomplete="off" spellcheck="false">
-              <span class="teks-redup teks-kecil">Alamat situs GitHub Pages aplikasi ini. Dipakai untuk QR meja dan untuk mengalihkan QR lama (link Apps Script) ke situs ini. Bila kosong, QR memakai alamat halaman yang sedang dibuka.</span>
+        <form id="form-toko" class="form-toko m13-panel" data-panel="toko" novalidate>
+          <div class="toko-kolom">
+            <div class="kartu">
+              <h3 class="kartu-judul">Profil toko &amp; struk</h3>
+              <div class="field"><label class="label" for="st-nama">Nama toko</label><input id="st-nama" class="input" type="text" maxlength="60" required></div>
+              <div class="field"><label class="label" for="st-alamat">Alamat</label><input id="st-alamat" class="input" type="text" maxlength="150"></div>
+              <div class="field"><label class="label" for="st-telepon">Telepon</label><input id="st-telepon" class="input" type="tel" maxlength="30"></div>
+              <div class="field"><label class="label" for="st-struk">Catatan kaki struk</label><input id="st-struk" class="input" type="text" maxlength="120"></div>
+              <div class="field">
+                <label class="label" for="st-url">Link aplikasi untuk QR meja</label>
+                <input id="st-url" class="input" type="url" inputmode="url" placeholder="https://username.github.io/garasi-morasa/" autocomplete="off" spellcheck="false">
+                <span class="teks-redup teks-kecil">Alamat situs GitHub Pages aplikasi ini. Dipakai untuk QR meja dan untuk mengalihkan QR lama (link Apps Script) ke situs ini. Bila kosong, QR memakai alamat halaman yang sedang dibuka.</span>
+              </div>
+            </div>
+            <div id="kartu-qris" class="kartu kartu-qris">
+              <div class="kartu-kepala"><h3 class="kartu-judul">QRIS toko</h3><span id="st-qris-status" class="badge badge-abu">Belum diisi</span></div>
+              <p class="teks-redup teks-kecil">Tempel kode QRIS statis dari stiker toko. Saat pelanggan membayar dengan QRIS, aplikasi menampilkan QR dengan <strong>nominal tagihan sudah terisi</strong>, jadi pelanggan tidak perlu mengetik angka. Uang tetap masuk ke rekening QRIS yang sama.</p>
+              <div class="field"><label class="label" for="st-qris">Kode QRIS statis</label><textarea id="st-qris" class="input input-kode" rows="4" spellcheck="false" autocomplete="off" placeholder="00020101021126…6304XXXX"></textarea></div>
+              <p id="st-qris-info" class="qris-info" hidden></p>
+              <div class="bk-aksi">
+                <label class="tombol tombol-garis" id="lbl-qris-foto"><svg class="ikon"><use href="#i-foto"/></svg>Baca dari foto QRIS<input id="st-qris-foto" type="file" accept="image/*" hidden></label>
+                <button id="btn-qris-uji" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-qr"/></svg>Uji Rp 1.000</button>
+              </div>
+              <p class="teks-redup teks-kecil">Tekan <strong>Simpan</strong> di bawah setelah mengisi. Sebelum dipakai melayani, coba bayar sekali dengan nominal kecil dan pastikan dana masuk.</p>
             </div>
           </div>
-          <div class="kartu">
-            <h3 class="kartu-judul">Pajak</h3>
-            <div class="grid-form">
-              <div class="field"><label class="label" for="st-jenis">Jenis pajak</label><select id="st-jenis" class="input"><option value="PBJT">PBJT (pajak makanan &amp; minuman)</option><option value="PPN">PPN</option></select></div>
-              <div class="field"><label class="label" for="st-tarif">Tarif (%)</label><input id="st-tarif" class="input" type="number" min="0" max="100" step="0.01"></div>
+          <div class="toko-kolom">
+            <div class="kartu">
+              <h3 class="kartu-judul">Pajak</h3>
+              <div class="grid-form">
+                <div class="field"><label class="label" for="st-jenis">Jenis pajak</label><select id="st-jenis" class="input"><option value="PBJT">PBJT (pajak makanan &amp; minuman)</option><option value="PPN">PPN</option></select></div>
+                <div class="field"><label class="label" for="st-tarif">Tarif (%)</label><input id="st-tarif" class="input" type="number" min="0" max="100" step="0.01"></div>
+              </div>
+              <label class="saklar"><input id="st-termasuk" type="checkbox"><span class="saklar-tombol"></span>Harga menu sudah termasuk pajak</label>
             </div>
-            <label class="saklar"><input id="st-termasuk" type="checkbox"><span class="saklar-tombol"></span>Harga menu sudah termasuk pajak</label>
-            <h3 class="kartu-judul kartu-judul-jarak">Operasional</h3>
-            <label class="saklar"><input id="st-kosongkan" type="checkbox"><span class="saklar-tombol"></span>Kosongkan meja otomatis setelah lunas</label>
-            <label class="saklar"><input id="st-qr" type="checkbox"><span class="saklar-tombol"></span>Izinkan pelanggan memesan dari QR</label>
-            <label class="saklar"><input id="st-foto" type="checkbox"><span class="saklar-tombol"></span>Tampilkan foto di menu digital</label>
-            <label class="saklar"><input id="st-harga" type="checkbox"><span class="saklar-tombol"></span>Tampilkan harga di menu digital</label>
-            <div class="field"><label class="label" for="st-tempo">Jatuh tempo kasbon (hari)</label><input id="st-tempo" class="input" type="number" min="1" max="365"></div>
-            <div class="grid-form">
-              <div class="field"><label class="label" for="st-jam-buka">Jam buka (WIT)</label><input id="st-jam-buka" class="input" type="time"></div>
-              <div class="field"><label class="label" for="st-jam-tutup">Jam tutup (WIT)</label><input id="st-jam-tutup" class="input" type="time"></div>
+            <div class="kartu">
+              <h3 class="kartu-judul">Operasional</h3>
+              <label class="saklar"><input id="st-kosongkan" type="checkbox"><span class="saklar-tombol"></span>Kosongkan meja otomatis setelah lunas</label>
+              <label class="saklar"><input id="st-qr" type="checkbox"><span class="saklar-tombol"></span>Izinkan pelanggan memesan dari QR</label>
+              <label class="saklar"><input id="st-foto" type="checkbox"><span class="saklar-tombol"></span>Tampilkan foto di menu digital</label>
+              <label class="saklar"><input id="st-harga" type="checkbox"><span class="saklar-tombol"></span>Tampilkan harga di menu digital</label>
+              <div class="field"><label class="label" for="st-tempo">Jatuh tempo kasbon (hari)</label><input id="st-tempo" class="input" type="number" min="1" max="365"></div>
+              <div class="grid-form">
+                <div class="field"><label class="label" for="st-jam-buka">Jam buka (WIT)</label><input id="st-jam-buka" class="input" type="time"></div>
+                <div class="field"><label class="label" for="st-jam-tutup">Jam tutup (WIT)</label><input id="st-jam-tutup" class="input" type="time"></div>
+              </div>
+              <p class="teks-redup teks-kecil">Jam tutup hanya pengingat; transaksi tetap masuk hari cafe dibuka sampai Tutup Cafe ditekan.</p>
+              <label class="saklar"><input id="st-kunci" type="checkbox"><span class="saklar-tombol"></span>Kunci transaksi penjualan saat cafe tutup</label>
+              <div class="field"><label class="label" for="st-batas-jam">Batas jam kerja per hari (dasar hitung lembur)</label><input id="st-batas-jam" class="input" type="number" min="1" max="24" step="0.5"></div>
             </div>
-            <p class="teks-redup teks-kecil">Jam tutup hanya pengingat; transaksi tetap masuk hari cafe dibuka sampai Tutup Cafe ditekan.</p>
-            <label class="saklar"><input id="st-kunci" type="checkbox"><span class="saklar-tombol"></span>Kunci transaksi penjualan saat cafe tutup</label>
-            <div class="field"><label class="label" for="st-batas-jam">Batas jam kerja per hari (dasar hitung lembur)</label><input id="st-batas-jam" class="input" type="number" min="1" max="24" step="0.5"></div>
-            <button id="btn-toko-simpan" class="tombol tombol-utama tombol-blok" type="submit">Simpan pengaturan</button>
           </div>
-          <div id="kartu-qris" class="kartu kartu-qris">
-            <div class="kartu-kepala"><h3 class="kartu-judul">QRIS toko</h3><span id="st-qris-status" class="badge badge-abu">Belum diisi</span></div>
-            <p class="teks-redup teks-kecil">Tempel kode QRIS statis dari stiker toko. Saat pelanggan membayar dengan QRIS, aplikasi menampilkan QR dengan <strong>nominal tagihan sudah terisi</strong>, jadi pelanggan tidak perlu mengetik angka. Uang tetap masuk ke rekening QRIS yang sama.</p>
-            <div class="field"><label class="label" for="st-qris">Kode QRIS statis</label><textarea id="st-qris" class="input input-kode" rows="4" spellcheck="false" autocomplete="off" placeholder="00020101021126…6304XXXX"></textarea></div>
-            <p id="st-qris-info" class="qris-info" hidden></p>
-            <div class="bk-aksi">
-              <label class="tombol tombol-garis" id="lbl-qris-foto"><svg class="ikon"><use href="#i-foto"/></svg>Baca dari foto QRIS<input id="st-qris-foto" type="file" accept="image/*" hidden></label>
-              <button id="btn-qris-uji" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-qr"/></svg>Uji Rp 1.000</button>
-            </div>
-            <p class="teks-redup teks-kecil">Tekan <strong>Simpan pengaturan</strong> setelah mengisi. Sebelum dipakai melayani, coba bayar sekali dengan nominal kecil dan pastikan dana masuk.</p>
+          <div class="bar-simpan" id="bar-toko">
+            <p id="st-belum" class="bar-simpan-teks"><svg class="ikon"><use href="#i-cek"/></svg><span><span class="panjang">Semua pengaturan tersimpan</span><span class="pendek">Tersimpan</span></span></p>
+            <button id="btn-toko-simpan" class="tombol tombol-utama" type="submit">Simpan pengaturan</button>
           </div>
-          <div id="kartu-backup" class="kartu kartu-backup">
-            <div class="kartu-kepala"><h3 class="kartu-judul">Backup data</h3><span id="bk-status" class="badge badge-abu">Memuat…</span></div>
-            <p class="teks-redup teks-kecil">Salinan utuh database disimpan di Google Drive pemilik aplikasi (folder <strong>📦 Backup — Garasi Morasa</strong>). Salinan paling lama dibuang otomatis.</p>
-            <div id="bk-terakhir" class="bk-terakhir"></div>
-            <p id="bk-peringatan" class="bk-peringatan" hidden></p>
-            <label class="saklar"><input id="bk-aktif" type="checkbox"><span class="saklar-tombol"></span>Backup otomatis setiap hari</label>
-            <div class="grid-form">
-              <div class="field"><label class="label" for="bk-jam">Jam backup (WIT)</label><select id="bk-jam" class="input"></select></div>
-              <div class="field"><label class="label" for="bk-simpan">Simpan salinan</label><select id="bk-simpan" class="input"><option value="7">7 terakhir</option><option value="14">14 terakhir</option><option value="30">30 terakhir</option><option value="60">60 terakhir</option></select></div>
+          <h3 class="judul-bagian">Data &amp; keamanan</h3>
+          <div class="toko-kolom">
+            <div id="kartu-backup" class="kartu kartu-backup">
+              <div class="kartu-kepala"><h3 class="kartu-judul">Backup data</h3><span id="bk-status" class="badge badge-abu">Memuat…</span></div>
+              <p class="teks-redup teks-kecil">Salinan utuh database disimpan di Google Drive pemilik aplikasi (folder <strong>📦 Backup — Garasi Morasa</strong>). Salinan paling lama dibuang otomatis.</p>
+              <div id="bk-terakhir" class="bk-terakhir"></div>
+              <p id="bk-peringatan" class="bk-peringatan" hidden></p>
+              <label class="saklar"><input id="bk-aktif" type="checkbox"><span class="saklar-tombol"></span>Backup otomatis setiap hari</label>
+              <div class="grid-form">
+                <div class="field"><label class="label" for="bk-jam">Jam backup (WIT)</label><select id="bk-jam" class="input"></select></div>
+                <div class="field"><label class="label" for="bk-simpan">Simpan salinan</label><select id="bk-simpan" class="input"><option value="7">7 terakhir</option><option value="14">14 terakhir</option><option value="30">30 terakhir</option><option value="60">60 terakhir</option></select></div>
+              </div>
+              <div class="bk-aksi">
+                <button id="btn-bk-atur" class="tombol tombol-garis" type="button">Simpan jadwal</button>
+                <button id="btn-bk-sekarang" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-cadangan"/></svg>Backup sekarang</button>
+              </div>
+              <details class="bk-daftar"><summary>Salinan tersimpan <span id="bk-jml" class="badge badge-abu">0</span></summary><div id="bk-daftar"></div><a id="bk-folder" class="tombol-tautan" href="#" target="_blank" rel="noopener" hidden>Buka folder backup di Drive<svg class="ikon"><use href="#i-panah"/></svg></a></details>
+              <p class="teks-redup teks-kecil">Cara memulihkan: buka salinan yang diinginkan, lalu salin sheet yang rusak ke database utama, atau minta bantuan untuk menghubungkan aplikasi ke salinan itu.</p>
             </div>
-            <div class="bk-aksi">
-              <button id="btn-bk-atur" class="tombol tombol-garis" type="button">Simpan jadwal</button>
-              <button id="btn-bk-sekarang" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-cadangan"/></svg>Backup sekarang</button>
+          </div>
+          <div class="toko-kolom">
+            <div class="kartu kartu-contoh kartu-bahaya">
+              <div class="kartu-kepala"><h3 class="kartu-judul">Mulai dari nol</h3></div>
+              <p class="teks-redup teks-kecil">Hapus <strong>semua transaksi</strong> (pesanan, pembayaran, kasbon, pre-order, pengeluaran, shift, buka/tutup cafe, kas laci) untuk membersihkan uji coba sebelum cafe resmi memakai aplikasi. Menu, meja, pelanggan, bahan, pengguna dan pengaturan tetap. Stok bahan dikembalikan dan nomor pesanan mulai lagi dari A-0001.</p>
+              <button id="btn-reset-transaksi" class="tombol tombol-bahaya" type="button"><svg class="ikon"><use href="#i-hapus"/></svg>Hapus semua transaksi</button>
             </div>
-            <details class="bk-daftar"><summary>Salinan tersimpan <span id="bk-jml" class="badge badge-abu">0</span></summary><div id="bk-daftar"></div><a id="bk-folder" class="tombol-tautan" href="#" target="_blank" rel="noopener" hidden>Buka folder backup di Drive<svg class="ikon"><use href="#i-panah"/></svg></a></details>
-            <p class="teks-redup teks-kecil">Cara memulihkan: buka salinan yang diinginkan, lalu salin sheet yang rusak ke database utama, atau minta bantuan untuk menghubungkan aplikasi ke salinan itu.</p>
-          </div>
-          <div class="kartu kartu-contoh">
-            <div class="kartu-kepala"><h3 class="kartu-judul">Data contoh</h3></div>
-            <p class="teks-redup teks-kecil">Hapus semua data bertanda [CONTOH] (menu, meja, bahan, pelanggan, transaksi contoh) sebelum cafe mulai memakai aplikasi. Data buatan Anda sendiri tidak ikut terhapus.</p>
-            <button id="btn-hapus-contoh" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-hapus"/></svg>Hapus data contoh</button>
-          </div>
-          <div class="kartu kartu-contoh kartu-bahaya">
-            <div class="kartu-kepala"><h3 class="kartu-judul">Mulai dari nol</h3></div>
-            <p class="teks-redup teks-kecil">Hapus <strong>semua transaksi</strong> (pesanan, pembayaran, kasbon, pre-order, pengeluaran, shift, buka/tutup cafe, kas laci) untuk membersihkan uji coba sebelum cafe resmi memakai aplikasi. Menu, meja, pelanggan, bahan, pengguna dan pengaturan tetap. Stok bahan dikembalikan dan nomor pesanan mulai lagi dari A-0001.</p>
-            <button id="btn-reset-transaksi" class="tombol tombol-bahaya" type="button"><svg class="ikon"><use href="#i-hapus"/></svg>Hapus semua transaksi</button>
           </div>
         </form>
 
         <div class="kartu m13-panel" data-panel="diskon" hidden>
           <div class="kartu-kepala"><h3 class="kartu-judul">Diskon tersimpan</h3><button id="btn-diskon-tambah" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Diskon</button></div>
           <div class="tabel-wrap">
-            <table class="tabel tabel-tumpuk">
+            <table class="tabel tabel-tumpuk rk-auto">
               <thead><tr><th>Nama</th><th>Nilai</th><th>Berlaku</th><th>Jam</th><th>Status</th><th></th></tr></thead>
               <tbody id="tbody-diskon"></tbody>
             </table>
@@ -1059,7 +1068,7 @@
           <div class="kartu">
             <div class="kartu-kepala"><h3 class="kartu-judul">Area</h3><button id="btn-area-tambah" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Area</button></div>
             <div class="tabel-wrap">
-              <table class="tabel tabel-tumpuk">
+              <table class="tabel tabel-tumpuk rk-auto">
                 <thead><tr><th>Nama area</th><th class="teks-kanan">Urutan</th><th class="teks-kanan">Meja</th><th></th></tr></thead>
                 <tbody id="tbody-area"></tbody>
               </table>
@@ -1068,7 +1077,7 @@
           <div class="kartu">
             <div class="kartu-kepala"><h3 class="kartu-judul">Meja</h3><button id="btn-meja-tambah" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Meja</button></div>
             <div class="tabel-wrap">
-              <table class="tabel tabel-tumpuk">
+              <table class="tabel tabel-tumpuk rk-auto">
                 <thead><tr><th>Nomor</th><th>Area</th><th class="teks-kanan">Kursi</th><th>Bentuk</th><th>Posisi</th><th></th></tr></thead>
                 <tbody id="tbody-meja"></tbody>
               </table>
@@ -1079,7 +1088,7 @@
         <div class="kartu m13-panel" data-panel="pengguna" hidden>
           <div class="kartu-kepala"><h3 class="kartu-judul">Pengguna</h3><button id="btn-pengguna-tambah" class="tombol tombol-utama" type="button"><svg class="ikon"><use href="#i-tambah"/></svg>Pengguna</button></div>
           <div class="tabel-wrap">
-            <table class="tabel tabel-tumpuk">
+            <table class="tabel tabel-tumpuk rk-auto">
               <thead><tr><th>Username</th><th>Nama lengkap</th><th>Role</th><th>Status</th><th></th></tr></thead>
               <tbody id="tbody-pengguna"></tbody>
             </table>
@@ -1109,7 +1118,7 @@
         <button id="btn-pasang-hp" class="tombol tombol-garis" type="button" hidden><svg class="ikon"><use href="#i-pasang"/></svg>Pasang aplikasi</button>
         <button id="btn-keluar-hp" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-keluar"/></svg>Keluar</button>
       </div>
-      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.18</p>
+      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.19</p>
     </div>
   </div>
 </div>
@@ -1731,7 +1740,7 @@
 </div>
 <!-- ===== AKHIR BLOK: MODAL ===== -->
 
-<script src="js/config.js?v=2026.11.30.18"></script>
-<script src="js/app.js?v=2026.11.30.18"></script>
+<script src="js/config.js?v=2026.11.30.19"></script>
+<script src="js/app.js?v=2026.11.30.19"></script>
 </body>
 </html>

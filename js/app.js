@@ -4231,24 +4231,6 @@ $('btn-bk-atur').addEventListener('click', function () {
     toast(d.aktif ? 'Backup otomatis aktif setiap hari pukul ' + pad(d.jam) + '.00 WIT.' : 'Backup otomatis dimatikan.', 'sukses');
   }).catch(gagal).finally(function () { tombolMuat(btn, false); });
 });
-$('btn-hapus-contoh').addEventListener('click', function () {
-  const btn = this;
-  tombolMuat(btn, true);
-  panggil('hapusContoh', false).then(function (d) {
-    tombolMuat(btn, false);
-    if (!d.rincian.length) { toast('Tidak ada data contoh. Aplikasi sudah bersih.', 'sukses'); return; }
-    const isi = d.rincian.map(function (x) { return x.jumlah + ' ' + x.nama; }).join(', ');
-    return konfirmasi({ judul: 'Hapus data contoh?', pesan: 'Yang akan dihapus: ' + isi + '. Data buatan Anda sendiri tetap aman. Tindakan ini tidak bisa dibatalkan.', ya: 'Hapus data contoh' }).then(function (ya) {
-      if (!ya) return;
-      tombolMuat(btn, true);
-      return panggil('hapusContoh', true).then(function () {
-        toast('Data contoh dihapus. Memuat ulang data…', 'sukses');
-        S.dashboard = null; ST.riwayat = null; LP.data = null;
-        return segarkanSemua();
-      });
-    });
-  }).catch(gagal).finally(function () { tombolMuat(btn, false); });
-});
 $('btn-reset-transaksi').addEventListener('click', function () {
   const btn = this;
   if (!navigator.onLine) { toast('Butuh koneksi internet.', 'error'); return; }
@@ -4313,6 +4295,7 @@ HALAMAN.m13 = {
     $('st-jam-tutup').value = p.JamTutup || '22:00';
     $('st-qris').value = p.QrisStatis || '';
     infoQrisPengaturan();
+    tokoBelumSimpan(false);
     this.muatBackup();
   },
   // ---------- Backup data (Admin/Owner) ----------
@@ -4452,7 +4435,17 @@ $('form-toko').addEventListener('submit', function (e) {
     QrisStatis: qris
   };
   tombolMuat($('btn-toko-simpan'), true);
-  panggil('simpanPengaturan', data).then(function (p) { S.pengaturan = p; if (p.UrlAplikasi) S.urlApp = p.UrlAplikasi; simpanCache(); infoQrisPengaturan(); toast('Pengaturan disimpan.', 'sukses'); segarkanStatusOps(); }).catch(gagal).finally(function () { tombolMuat($('btn-toko-simpan'), false); });
+  panggil('simpanPengaturan', data).then(function (p) { S.pengaturan = p; if (p.UrlAplikasi) S.urlApp = p.UrlAplikasi; simpanCache(); infoQrisPengaturan(); tokoBelumSimpan(false); toast('Pengaturan disimpan.', 'sukses'); segarkanStatusOps(); }).catch(gagal).finally(function () { tombolMuat($('btn-toko-simpan'), false); });
+});
+// Penanda "ada perubahan yang belum disimpan" di bar simpan Pengaturan
+function tokoBelumSimpan(ya) {
+  $('bar-toko').classList.toggle('bar-ubah', !!ya);
+  $('st-belum').innerHTML = ya
+    ? '<svg class="ikon"><use href="#i-awas"/></svg><span><span class="panjang">Ada perubahan yang belum disimpan</span><span class="pendek">Belum disimpan</span></span>'
+    : '<svg class="ikon"><use href="#i-cek"/></svg><span><span class="panjang">Semua pengaturan tersimpan</span><span class="pendek">Tersimpan</span></span>';
+}
+['input', 'change'].forEach(function (ev) {
+  $('form-toko').addEventListener(ev, function (e) { if (e.target.id && e.target.id.indexOf('st-') === 0) tokoBelumSimpan(true); });
 });
 // QRIS toko di Pengaturan: periksa kode, baca dari foto, uji tampilan
 function infoQrisPengaturan() {
@@ -4480,7 +4473,7 @@ $('st-qris-foto').addEventListener('change', function () {
   createImageBitmap(f).then(function (img) { return det.detect(img); }).then(function (hasil) {
     const k = (hasil || []).map(function (h) { return h.rawValue; }).filter(function (t) { return /^000201/.test(t); })[0];
     if (!k) { toast('QRIS tidak terbaca di foto. Foto lebih dekat, lurus, dan tidak silau.', 'error'); return; }
-    $('st-qris').value = k;
+    $('st-qris').value = k; tokoBelumSimpan(true);
     infoQrisPengaturan();
     toast(cekQris(k).ok ? 'Kode QRIS terbaca. Tekan Simpan pengaturan.' : cekQris(k).pesan, cekQris(k).ok ? 'sukses' : 'error');
   }).catch(function () { toast('Foto tidak bisa dibaca. Coba foto lain atau tempel kodenya.', 'error'); });

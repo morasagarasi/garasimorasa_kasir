@@ -1818,3 +1818,66 @@ textarea.input::placeholder { font-size: 14px; }
 .modal-qris:fullscreen .qris-nominal, .modal-qris.qris-penuh .qris-nominal { font-size: clamp(36px, 7vh, 60px); }
 @media (max-width: 480px) { .qris-mini { width: 96px; height: 96px; } }
 /* ===== AKHIR BLOK: QRIS ===== */
+
+/* ===== BLOK: PENGATURAN_TOKO ===== */
+/* Tab Toko & pajak: 2 kolom seimbang (laptop), bar simpan menempel di bawah layar, bagian Data & keamanan terpisah */
+.form-toko { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.toko-kolom { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.form-toko .kartu { margin: 0; }
+.judul-bagian { grid-column: 1 / -1; margin: 14px 2px 0; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.bar-simpan { grid-column: 1 / -1; position: sticky; bottom: calc(var(--tabbar) + 10px + env(safe-area-inset-bottom)); z-index: 6; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 18px; background: rgba(255, 255, 255, .94); -webkit-backdrop-filter: saturate(1.6) blur(14px); backdrop-filter: saturate(1.6) blur(14px); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(20, 20, 20, .10); }
+.bar-simpan-teks { flex: 1; min-width: 0; margin: 0; display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #0E6B3D; }
+.bar-simpan-teks .ikon { flex: none; width: 18px; height: 18px; }
+.bar-simpan.bar-ubah { border-color: #F5D58A; background: rgba(255, 251, 235, .96); }
+.bar-simpan.bar-ubah .bar-simpan-teks { color: var(--kuning); }
+.bar-simpan .tombol { flex: none; min-width: 200px; }
+@media (min-width: 1024px) {
+  .form-toko { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bar-simpan { bottom: 16px; }
+}
+@media (max-width: 480px) {
+  .bar-simpan { padding: 8px 8px 8px 12px; gap: 8px; }
+  .bar-simpan-teks { font-size: 12.5px; }
+  .bar-simpan .tombol { min-width: 0; padding: 0 16px; }
+}
+
+/* Kartu di tab Toko & pajak: jarak judul, tombol bahaya */
+.form-toko .kartu > .kartu-judul, .form-toko .kartu > .kartu-kepala { margin-bottom: 14px; }
+.form-toko .saklar + .field, .form-toko .saklar + .grid-form { margin-top: 12px; }
+.form-toko .kartu-bahaya .tombol { margin-top: 14px; }
+.bar-simpan-teks .pendek { display: none; }
+@media (max-width: 480px) {
+  .bar-simpan-teks .panjang { display: none; }
+  .bar-simpan-teks .pendek { display: inline; }
+  .form-toko .grid-form:has(#st-jenis) { grid-template-columns: minmax(0, 1fr) 96px; }
+}
+/* Area & meja (laptop): kolom Meja lebih lebar supaya tidak terlipat */
+@media (min-width: 1024px) {
+  .m13-panel[data-panel="meja"] { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+}
+
+/* Daftar ringkas otomatis di HP (Kategori, Diskon, Area, Meja, Pengguna):
+   baris 1 = nama + status + tombol, baris 2 = info kecil berlabel */
+@media (max-width: 767px) {
+  .rk-auto tr { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; row-gap: 3px; padding: 10px 2px; }
+  .rk-auto tr::before { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+  .rk-auto td { display: block; padding: 0; border: 0; text-align: left; min-width: 0; order: 4; font-size: 12.5px; font-weight: 600; color: var(--text); }
+  .rk-auto td::before { content: attr(data-l) '\00a0'; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  .rk-auto td:first-child { order: 1; flex: 1 1 0; font-size: 15px; font-weight: 800; }
+  .rk-auto td:first-child::before, .rk-auto td[data-l=""]::before, .rk-auto td[data-l="Status"]::before { content: none; }
+  .rk-auto td[data-l="Status"] { order: 2; }
+  .rk-auto td[data-l=""] { order: 2; }
+  .rk-auto td.kosong { flex: 1 1 100%; text-align: center; font-weight: 400; }
+  .rk-auto .aksi-baris .tombol-ikon { width: 36px; height: 36px; }
+  .rk-auto .badge { height: 22px; padding: 0 8px; font-size: 11.5px; }
+  /* Meja: nomor diberi awalan, posisi denah tidak perlu di HP */
+  #tbody-meja td:first-child::before { content: 'Meja\00a0'; font-size: 15px; font-weight: 800; color: var(--text); }
+  #tbody-meja td[data-l="Posisi"] { display: none; }
+
+  /* Stok Bahan: kotak cari selebar layar di baris sendiri */
+  #m9 .kartu-kepala:has(#cari-bahan) { flex-wrap: wrap; }
+  #m9 .kartu-kepala:has(#cari-bahan) .aksi-kanan { flex: 1 1 100%; flex-wrap: wrap; justify-content: flex-start; }
+  #m9 .kartu-kepala:has(#cari-bahan) .cari { flex: 1 1 100%; max-width: none; width: auto; order: 3; }
+  #btn-opname, #btn-bahan-tambah { flex: 1 1 0; }
+}
+/* ===== AKHIR BLOK: PENGATURAN_TOKO ===== */
