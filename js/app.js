@@ -4262,6 +4262,14 @@ HALAMAN.m11 = {
     $('m11-kat-catatan').textContent = 'Total per kategori ' + rp(totKat) + ' memakai harga menu' + (termasuk && num(d.pajak) ? ' (sudah termasuk pajak' : ' (') + (termasuk && num(d.pajak) ? ', ' : '') + 'sebelum diskon), jadi bisa berbeda dengan penjualan bersih ' + rp(d.penjualan) + '.';
     $('m11-jml-transaksi').textContent = ribu(d.transaksi) + ' transaksi · rata-rata ' + rp(d.rataNota) + ' / nota' + (d.refund && d.refund.jumlah ? ' · ' + d.refund.jumlah + ' refund (' + rp(d.refund.nilai) + ')' : '');
     daftarMeter($('m11-per-kategori'), perKat, function (k) { return String(k).replace(' [CONTOH]', ''); });
+    // Pengingat pajak (satu baris): uang pajak bukan pendapatan cafe, harus disisihkan untuk disetor
+    const pg = S.pengaturan || {}, jenisPj = pg.JenisPajak === 'PB1' ? 'PBJT' : (pg.JenisPajak || 'PBJT'), adaPj = num(d.pajak) > 0;
+    $('m11-pajak').hidden = !(num(pg.TarifPajak) > 0 || adaPj);
+    $('m11-pajak').classList.toggle('pj-nol', !adaPj);
+    $('m11-pajak-judul').textContent = 'Pajak ' + jenisPj + ' terkumpul';
+    $('m11-pajak-nilai').textContent = rp(d.pajak);
+    $('m11-pajak-sub').textContent = adaPj ? 'sisihkan untuk disetor' : 'belum ada pajak pada periode ini';
+    $('m11-pajak').title = 'Pajak bukan pendapatan cafe. Setor ke ' + (jenisPj === 'PPN' ? 'kantor pajak (DJP)' : 'Bapenda/pemda') + ' sesuai jadwal setor (biasanya per bulan).';
     // Tiga angka inti setelah total penjualan: laba kotor → pengeluaran → laba bersih
     const kartu = [
       ['Laba kotor', rp(d.labaKotor), 'penjualan − modal ' + rp(d.hpp) + ' · margin ' + d.margin + '%', ''],
