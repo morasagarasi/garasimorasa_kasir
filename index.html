@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Garasi Morasa">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/style.css?v=2026.11.30.17">
+<link rel="stylesheet" href="css/style.css?v=2026.11.30.18">
 </head>
 <body>
 
@@ -487,6 +487,7 @@
               <div id="m4-cepat" class="chips"></div>
               <div class="kotak-kembalian"><span>Kembalian</span><strong id="m4-kembalian" class="angka">Rp 0</strong></div>
             </div>
+            <div id="m4-qris" class="qris-panel" hidden></div>
             <div id="m4-kasbon" class="field" hidden>
               <label class="label" for="m4-pelanggan">Pelanggan (kasbon)</label>
               <select id="m4-pelanggan" class="input"></select>
@@ -1004,6 +1005,17 @@
             <div class="field"><label class="label" for="st-batas-jam">Batas jam kerja per hari (dasar hitung lembur)</label><input id="st-batas-jam" class="input" type="number" min="1" max="24" step="0.5"></div>
             <button id="btn-toko-simpan" class="tombol tombol-utama tombol-blok" type="submit">Simpan pengaturan</button>
           </div>
+          <div id="kartu-qris" class="kartu kartu-qris">
+            <div class="kartu-kepala"><h3 class="kartu-judul">QRIS toko</h3><span id="st-qris-status" class="badge badge-abu">Belum diisi</span></div>
+            <p class="teks-redup teks-kecil">Tempel kode QRIS statis dari stiker toko. Saat pelanggan membayar dengan QRIS, aplikasi menampilkan QR dengan <strong>nominal tagihan sudah terisi</strong>, jadi pelanggan tidak perlu mengetik angka. Uang tetap masuk ke rekening QRIS yang sama.</p>
+            <div class="field"><label class="label" for="st-qris">Kode QRIS statis</label><textarea id="st-qris" class="input input-kode" rows="4" spellcheck="false" autocomplete="off" placeholder="00020101021126…6304XXXX"></textarea></div>
+            <p id="st-qris-info" class="qris-info" hidden></p>
+            <div class="bk-aksi">
+              <label class="tombol tombol-garis" id="lbl-qris-foto"><svg class="ikon"><use href="#i-foto"/></svg>Baca dari foto QRIS<input id="st-qris-foto" type="file" accept="image/*" hidden></label>
+              <button id="btn-qris-uji" class="tombol tombol-garis" type="button"><svg class="ikon"><use href="#i-qr"/></svg>Uji Rp 1.000</button>
+            </div>
+            <p class="teks-redup teks-kecil">Tekan <strong>Simpan pengaturan</strong> setelah mengisi. Sebelum dipakai melayani, coba bayar sekali dengan nominal kecil dan pastikan dana masuk.</p>
+          </div>
           <div id="kartu-backup" class="kartu kartu-backup">
             <div class="kartu-kepala"><h3 class="kartu-judul">Backup data</h3><span id="bk-status" class="badge badge-abu">Memuat…</span></div>
             <p class="teks-redup teks-kecil">Salinan utuh database disimpan di Google Drive pemilik aplikasi (folder <strong>📦 Backup — Garasi Morasa</strong>). Salinan paling lama dibuang otomatis.</p>
@@ -1097,7 +1109,7 @@
         <button id="btn-pasang-hp" class="tombol tombol-garis" type="button" hidden><svg class="ikon"><use href="#i-pasang"/></svg>Pasang aplikasi</button>
         <button id="btn-keluar-hp" class="tombol tombol-garis tombol-bahaya-teks" type="button"><svg class="ikon"><use href="#i-keluar"/></svg>Keluar</button>
       </div>
-      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.17</p>
+      <p class="menu-hp-versi">Garasi Morasa · versi 2026.11.30.18</p>
     </div>
   </div>
 </div>
@@ -1271,6 +1283,7 @@
       <p id="bp-info" class="teks-redup"></p>
       <div class="field"><label class="label" for="bp-jumlah">Jumlah bayar (Rp) *</label><input id="bp-jumlah" class="input" type="text" inputmode="numeric" autocomplete="off" required></div>
       <div class="field"><label class="label" for="bp-metode">Metode *</label><select id="bp-metode" class="input"></select></div>
+      <button id="btn-bp-qris" class="tombol tombol-garis tombol-blok" type="button" hidden><svg class="ikon"><use href="#i-qr"/></svg>Tampilkan QRIS dengan nominal</button>
     </div>
     <div class="modal-kaki"><button class="tombol tombol-garis" type="button" data-tutup="modal-piutang">Batal</button><button id="btn-bp-simpan" class="tombol tombol-aksen" type="submit">Terima pembayaran</button></div>
   </form>
@@ -1391,6 +1404,30 @@
     </div>
     <div class="modal-kaki"><button class="tombol tombol-garis" type="button" data-tutup="modal-mutasi">Batal</button><button id="btn-mutasi-simpan" class="tombol tombol-utama" type="submit">Simpan</button></div>
   </form>
+</div>
+
+<div id="modal-qris" class="modal modal-qris" hidden>
+  <div class="modal-kotak qris-kotak" role="dialog" aria-modal="true" aria-labelledby="qr-nominal">
+    <div class="qris-kepala">
+      <span class="qris-merek">QRIS</span>
+      <span id="qr-merchant" class="qris-merchant"></span>
+      <button class="tombol-ikon" type="button" data-tutup="modal-qris" aria-label="Tutup"><svg class="ikon"><use href="#i-tutup"/></svg></button>
+    </div>
+    <div class="qris-isi">
+      <p class="qris-label">Total bayar</p>
+      <p id="qr-nominal" class="qris-nominal">Rp 0</p>
+      <div id="qr-gambar" class="qris-gambar"></div>
+      <p id="qr-ket" class="qris-ket"></p>
+      <p class="qris-petunjuk">Scan dengan m-banking atau e-wallet apa saja. <strong>Nominal sudah terisi</strong>, tinggal konfirmasi.</p>
+    </div>
+    <div class="qris-kaki">
+      <p id="qr-cek" class="qris-cek">Kasir: pastikan notifikasi dana masuk sebesar nominal ini sebelum menekan tombol.</p>
+      <div class="qris-tombol">
+        <button id="btn-qr-layar" class="tombol tombol-garis" type="button">Layar penuh</button>
+        <button id="btn-qr-masuk" class="tombol tombol-aksen" type="button">Dana sudah masuk</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div id="modal-opname" class="modal" hidden>
@@ -1694,7 +1731,7 @@
 </div>
 <!-- ===== AKHIR BLOK: MODAL ===== -->
 
-<script src="js/config.js?v=2026.11.30.17"></script>
-<script src="js/app.js?v=2026.11.30.17"></script>
+<script src="js/config.js?v=2026.11.30.18"></script>
+<script src="js/app.js?v=2026.11.30.18"></script>
 </body>
 </html>

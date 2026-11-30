@@ -1864,6 +1864,231 @@ $('btn-m3-kosong').addEventListener('click', function () {
 // ===== AKHIR BLOK: M3_MEJA =====
 
 
+// ===== BLOK: QRIS =====
+// ---------- Pembuat kode QR (tanpa layanan luar): mode byte, koreksi galat M, versi 1–25 ----------
+const QRGEN = (function () {
+  const ECC_M = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28];
+  const BLOK_M = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21];
+  function kali(x, y) { let z = 0; for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z & 0xFF; }
+  function pembagi(n) {
+    const r = []; for (let i = 0; i < n - 1; i++) r.push(0); r.push(1);
+    let akar = 1;
+    for (let i = 0; i < n; i++) { for (let j = 0; j < r.length; j++) { r[j] = kali(r[j], akar); if (j + 1 < r.length) r[j] ^= r[j + 1]; } akar = kali(akar, 0x02); }
+    return r;
+  }
+  function sisaRS(data, div) {
+    const r = div.map(function () { return 0; });
+    data.forEach(function (b) { const f = b ^ r.shift(); r.push(0); div.forEach(function (c, i) { r[i] ^= kali(c, f); }); });
+    return r;
+  }
+  function modulMentah(v) {
+    let r = (16 * v + 128) * v + 64;
+    if (v >= 2) { const n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; }
+    return r;
+  }
+  function kapasitas(v) { return Math.floor(modulMentah(v) / 8) - ECC_M[v] * BLOK_M[v]; }
+  function posisiAlign(v) {
+    if (v === 1) return [];
+    const n = Math.floor(v / 7) + 2, ukuran = v * 4 + 17;
+    const langkah = Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2;
+    const r = [6];
+    for (let p = ukuran - 7; r.length < n; p -= langkah) r.splice(1, 0, p);
+    return r;
+  }
+  function buat(teks) {
+    const byte = Array.from(new TextEncoder().encode(String(teks)));
+    let v = 1;
+    for (; v <= 25; v++) { const bit = 4 + (v <= 9 ? 8 : 16) + byte.length * 8; if (bit <= kapasitas(v) * 8) break; }
+    if (v > 25) throw new Error('Teks terlalu panjang untuk kode QR.');
+    // Bit data
+    const bb = [];
+    const tambah = function (nilai, n) { for (let i = n - 1; i >= 0; i--) bb.push((nilai >>> i) & 1); };
+    tambah(4, 4); tambah(byte.length, v <= 9 ? 8 : 16); byte.forEach(function (b) { tambah(b, 8); });
+    const kap = kapasitas(v) * 8;
+    tambah(0, Math.min(4, kap - bb.length));
+    tambah(0, (8 - bb.length % 8) % 8);
+    for (let pad = 0xEC; bb.length < kap; pad ^= 0xEC ^ 0x11) tambah(pad, 8);
+    const data = [];
+    for (let i = 0; i < bb.length; i += 8) { let x = 0; for (let j = 0; j < 8; j++) x = (x << 1) | bb[i + j]; data.push(x); }
+    // ECC + selang-seling blok
+    const nb = BLOK_M[v], ecc = ECC_M[v], mentah = Math.floor(modulMentah(v) / 8);
+    const pendek = nb - mentah % nb, panjangPendek = Math.floor(mentah / nb);
+    const div = pembagi(ecc), blok = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const d = data.slice(k, k + panjangPendek - ecc + (i < pendek ? 0 : 1));
+      k += d.length;
+      const e = sisaRS(d, div);
+      if (i < pendek) d.push(0);
+      blok.push(d.concat(e));
+    }
+    const cw = [];
+    for (let i = 0; i < blok[0].length; i++) blok.forEach(function (b, j) { if (i !== panjangPendek - ecc || j >= pendek) cw.push(b[i]); });
+    // Matriks
+    const n = v * 4 + 17;
+    const m = [], fn = [];
+    for (let y = 0; y < n; y++) { m.push(new Array(n).fill(false)); fn.push(new Array(n).fill(false)); }
+    const set = function (x, y, gelap) { m[y][x] = gelap; fn[y][x] = true; };
+    for (let i = 0; i < n; i++) { set(6, i, i % 2 === 0); set(i, 6, i % 2 === 0); }
+    [[3, 3], [n - 4, 3], [3, n - 4]].forEach(function (c) {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const d = Math.max(Math.abs(dx), Math.abs(dy)), x = c[0] + dx, y = c[1] + dy;
+        if (x >= 0 && x < n && y >= 0 && y < n) set(x, y, d !== 2 && d !== 4);
+      }
+    });
+    const al = posisiAlign(v), na = al.length;
+    for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(al[i] + dx, al[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }
+    const format = function (mask) {
+      const d = (0 << 3) | mask; // ECC M = 00
+      let r = d; for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
+      const b = ((d << 10) | r) ^ 0x5412, bit = function (i) { return ((b >>> i) & 1) !== 0; };
+      for (let i = 0; i <= 5; i++) set(8, i, bit(i));
+      set(8, 7, bit(6)); set(8, 8, bit(7)); set(7, 8, bit(8));
+      for (let i = 9; i < 15; i++) set(14 - i, 8, bit(i));
+      for (let i = 0; i < 8; i++) set(n - 1 - i, 8, bit(i));
+      for (let i = 8; i < 15; i++) set(8, n - 15 + i, bit(i));
+      set(8, n - 8, true);
+    };
+    format(0);
+    if (v >= 7) {
+      let r = v; for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1F25);
+      const b = (v << 12) | r;
+      for (let i = 0; i < 18; i++) { const g = ((b >>> i) & 1) !== 0, a = n - 11 + i % 3, c = Math.floor(i / 3); set(a, c, g); set(c, a, g); }
+    }
+    let idx = 0;
+    for (let kanan = n - 1; kanan >= 1; kanan -= 2) {
+      if (kanan === 6) kanan = 5;
+      for (let vert = 0; vert < n; vert++) for (let j = 0; j < 2; j++) {
+        const x = kanan - j, naik = ((kanan + 1) & 2) === 0, y = naik ? n - 1 - vert : vert;
+        if (!fn[y][x] && idx < cw.length * 8) { m[y][x] = ((cw[idx >>> 3] >>> (7 - (idx & 7))) & 1) !== 0; idx++; }
+      }
+    }
+    const syarat = [
+      function (x, y) { return (x + y) % 2 === 0; }, function (x, y) { return y % 2 === 0; }, function (x) { return x % 3 === 0; },
+      function (x, y) { return (x + y) % 3 === 0; }, function (x, y) { return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; },
+      function (x, y) { return x * y % 2 + x * y % 3 === 0; }, function (x, y) { return (x * y % 2 + x * y % 3) % 2 === 0; },
+      function (x, y) { return ((x + y) % 2 + x * y % 3) % 2 === 0; }
+    ];
+    const terapkan = function (k) { for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!fn[y][x] && syarat[k](x, y)) m[y][x] = !m[y][x]; };
+    const nilaiPenalti = function () {
+      let p = 0, gelap = 0;
+      for (let y = 0; y < n; y++) {
+        for (let arah = 0; arah < 2; arah++) {
+          let run = 1;
+          for (let i = 1; i < n; i++) {
+            const a = arah ? m[i][y] : m[y][i], b = arah ? m[i - 1][y] : m[y][i - 1];
+            if (a === b) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1;
+          }
+        }
+        for (let x = 0; x < n; x++) {
+          if (m[y][x]) gelap++;
+          if (y < n - 1 && x < n - 1 && m[y][x] === m[y][x + 1] && m[y][x] === m[y + 1][x] && m[y][x] === m[y + 1][x + 1]) p += 3;
+        }
+      }
+      return p + Math.floor(Math.abs(gelap * 20 - n * n * 10) / (n * n)) * 10;
+    };
+    let terbaik = 0, minP = Infinity;
+    for (let k = 0; k < 8; k++) { terapkan(k); format(k); const p = nilaiPenalti(); if (p < minP) { minP = p; terbaik = k; } terapkan(k); }
+    terapkan(terbaik); format(terbaik);
+    return { ukuran: n, versi: v, gelap: function (x, y) { return m[y][x]; } };
+  }
+  function svg(teks, opsi) {
+    const q = buat(teks), tepi = 4, n = q.ukuran + tepi * 2;
+    let d = '';
+    for (let y = 0; y < q.ukuran; y++) for (let x = 0; x < q.ukuran; x++) if (q.gelap(x, y)) d += 'M' + (x + tepi) + ' ' + (y + tepi) + 'h1v1h-1z';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges"' + (opsi && opsi.kelas ? ' class="' + opsi.kelas + '"' : '') +
+      ' role="img" aria-label="' + ((opsi && opsi.label) || 'Kode QR') + '"><rect width="' + n + '" height="' + n + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+  }
+  return { buat: buat, svg: svg };
+})();
+
+// ---------- QRIS: nominal otomatis dari QRIS statis toko ----------
+function crcQris(t) {
+  let c = 0xFFFF;
+  const b = new TextEncoder().encode(t);
+  for (let i = 0; i < b.length; i++) { c ^= b[i] << 8; for (let j = 0; j < 8; j++) c = (c & 0x8000) ? ((c << 1) ^ 0x1021) & 0xFFFF : (c << 1) & 0xFFFF; }
+  return ('000' + c.toString(16).toUpperCase()).slice(-4);
+}
+function uraiQris(kode) {
+  const s = String(kode || '').replace(/[\r\n\t]+/g, '').trim();
+  const tag = [];
+  let i = 0;
+  while (i < s.length) {
+    const id = s.substr(i, 2), n = Number(s.substr(i + 2, 2));
+    if (!/^\d{2}$/.test(id) || !/^\d{2}$/.test(s.substr(i + 2, 2)) || i + 4 + n > s.length) return null;
+    tag.push({ id: id, nilai: s.substr(i + 4, n) });
+    i += 4 + n;
+  }
+  return { teks: s, tag: tag };
+}
+// Hasil: { ok, pesan, nama, kota, nmid } — dipakai untuk memeriksa kode yang ditempel di Pengaturan
+function cekQris(kode) {
+  const q = uraiQris(kode);
+  if (!q || !q.tag.length) return { ok: false, pesan: 'Kode QRIS tidak terbaca.' };
+  const ambil = function (id) { const t = q.tag.filter(function (x) { return x.id === id; })[0]; return t ? t.nilai : ''; };
+  if (ambil('00') !== '01' || q.tag[0].id !== '00') return { ok: false, pesan: 'Ini bukan kode QRIS (harus diawali 000201).' };
+  const akhir = q.tag[q.tag.length - 1];
+  if (akhir.id !== '63' || akhir.nilai.length !== 4) return { ok: false, pesan: 'Kode QRIS terpotong (bagian akhir 6304… tidak ada).' };
+  if (crcQris(q.teks.slice(0, -4)) !== akhir.nilai.toUpperCase()) return { ok: false, pesan: 'Kode QRIS rusak atau salah ketik (cek CRC tidak cocok).' };
+  if (ambil('53') !== '360') return { ok: false, pesan: 'Mata uang QRIS bukan Rupiah.' };
+  let nmid = '';
+  q.tag.forEach(function (t) { if (Number(t.id) >= 26 && Number(t.id) <= 51) { const m = t.nilai.match(/0215(ID\d{10,13})/); if (m) nmid = m[1]; } });
+  return { ok: true, nama: ambil('59'), kota: ambil('60'), nmid: nmid, statis: ambil('01') === '11' };
+}
+// QRIS statis → QRIS dengan nominal terisi (tag 01 = 12, tag 54 = nominal, CRC dihitung ulang)
+function qrisNominal(kode, nominal) {
+  const q = uraiQris(kode);
+  const jml = Math.round(num(nominal));
+  if (!q || !jml || jml < 1) return '';
+  const tag = q.tag.filter(function (t) { return t.id !== '54' && t.id !== '63'; }).map(function (t) { return t.id === '01' ? { id: '01', nilai: '12' } : t; });
+  const nilai = String(jml);
+  tag.push({ id: '54', nilai: nilai });
+  tag.sort(function (a, b) { return Number(a.id) - Number(b.id); });
+  const isi = tag.map(function (t) { return t.id + ('0' + t.nilai.length).slice(-2) + t.nilai; }).join('') + '6304';
+  return isi + crcQris(isi);
+}
+
+function qrisToko() { const k = (S.pengaturan && S.pengaturan.QrisStatis) || ''; return k && cekQris(k).ok ? k : ''; }
+// Tampilkan QRIS bernominal ke pelanggan. o: { nominal, ket, kode (opsional), selesai (fungsi saat kasir menekan "Dana sudah masuk") }
+const QRS = { selesai: null };
+function bukaQris(o) {
+  const kode = o.kode || qrisToko();
+  const info = cekQris(kode);
+  if (!kode || !info.ok) { toast(adminKah() ? 'Isi kode QRIS toko di Pengaturan > Toko & pajak.' : 'Kode QRIS toko belum diisi. Minta Admin mengisinya di Pengaturan.', 'error'); return; }
+  const isi = qrisNominal(kode, o.nominal);
+  if (!isi) { toast('Nominal belum ada.', 'error'); return; }
+  $('qr-merchant').textContent = info.nama + (info.nmid ? ' · ' + info.nmid : '');
+  $('qr-nominal').textContent = rp(o.nominal);
+  $('qr-gambar').innerHTML = QRGEN.svg(isi, { label: 'QRIS ' + rp(o.nominal) });
+  $('qr-ket').textContent = o.ket || '';
+  $('qr-ket').hidden = !o.ket;
+  QRS.selesai = o.selesai || null;
+  $('btn-qr-masuk').hidden = !QRS.selesai;
+  $('qr-cek').hidden = !QRS.selesai;
+  bukaModal('modal-qris');
+}
+$('btn-qr-masuk').addEventListener('click', function () {
+  const f = QRS.selesai;
+  keluarLayarPenuh();
+  tutupModal('modal-qris');
+  if (f) f();
+});
+function keluarLayarPenuh() { try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* abaikan */ } }
+$('btn-qr-layar').addEventListener('click', function () {
+  const el = $('modal-qris');
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen();
+    else el.classList.toggle('qris-penuh');
+  } catch (e) { el.classList.toggle('qris-penuh'); }
+});
+document.addEventListener('fullscreenchange', function () { $('btn-qr-layar').textContent = document.fullscreenElement ? 'Keluar layar penuh' : 'Layar penuh'; });
+$('modal-qris').addEventListener('click', function (e) { if (e.target.closest('[data-tutup="modal-qris"]')) { keluarLayarPenuh(); $('modal-qris').classList.remove('qris-penuh'); } });
+// ===== AKHIR BLOK: QRIS =====
+
+
 // ===== BLOK: M4_PEMBAYARAN =====
 const B = { L: null, mode: 'Penuh', metode: 'Tunai', jumlah: 0 };
 HALAMAN.m4 = {
@@ -2018,6 +2243,7 @@ HALAMAN.m4 = {
     $$('#m4-metode button').forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-metode') === B.metode); });
     $('m4-tunai').hidden = B.metode !== 'Tunai';
     $('m4-kasbon').hidden = B.metode !== 'Kasbon';
+    $('m4-qris').hidden = B.metode !== 'QRIS';
     if (B.metode === 'Kasbon') isiSelect($('m4-pelanggan'), opsiPelanggan(), '— Pilih pelanggan —', $('m4-pelanggan').value || p.PelangganID || '');
     this.perbaruiJumlah();
   },
@@ -2030,8 +2256,26 @@ HALAMAN.m4 = {
     while (cepat.length < 4 && B.jumlah) { const v = (Math.floor(cepat[cepat.length - 1] / 50000) + 1) * 50000; cepat.push(v); }
     $('m4-cepat').innerHTML = B.jumlah ? cepat.slice(0, 5).map(function (v, i) { return '<button type="button" class="chip" data-uang="' + v + '">' + (i === 0 ? 'Uang pas' : esc(ribu(v))) + '</button>'; }).join('') : '';
     this.perbaruiKembalian();
-    $('btn-m4-bayar').textContent = B.jumlah ? 'Selesaikan pembayaran · ' + rp(B.jumlah) : 'Pilih bagian yang dibayar';
+    const qris = B.metode === 'QRIS' ? qrisToko() : '';
+    $('btn-m4-bayar').textContent = B.jumlah ? (qris ? 'Dana masuk · Selesaikan ' : 'Selesaikan pembayaran · ') + rp(B.jumlah) : 'Pilih bagian yang dibayar';
     $('btn-m4-bayar').disabled = !B.jumlah;
+    if (B.metode === 'QRIS') this.renderQris(qris);
+  },
+  renderQris: function (kode) {
+    const el = $('m4-qris');
+    if (!kode) {
+      el.innerHTML = '<p class="qris-belum"><svg class="ikon"><use href="#i-qr"/></svg><span>' + (adminKah() ? 'Isi <b>kode QRIS toko</b> di Pengaturan &gt; Toko &amp; pajak agar QR bernominal muncul otomatis.' : 'QRIS bernominal belum diaktifkan. Minta Admin mengisi kode QRIS toko di Pengaturan.') + '</span></p>';
+      return;
+    }
+    if (!B.jumlah) { el.innerHTML = '<p class="qris-belum"><span>Pilih bagian yang dibayar dulu.</span></p>'; return; }
+    el.innerHTML = '<button type="button" class="qris-mini" data-qris-buka aria-label="Tampilkan QRIS ke pelanggan">' + QRGEN.svg(qrisNominal(kode, B.jumlah), { label: 'QRIS ' + rp(B.jumlah) }) + '</button>' +
+      '<div class="qris-mini-teks"><strong>QRIS ' + esc(rp(B.jumlah)) + '</strong><span>Nominal sudah terisi. Pelanggan cukup scan dan konfirmasi.</span>' +
+      '<button type="button" class="tombol tombol-utama tombol-kecil" data-qris-buka><svg class="ikon"><use href="#i-qr"/></svg>Tampilkan QR</button></div>';
+  },
+  bukaQris: function () {
+    const L = B.L, p = L.pesanan;
+    bukaQris({ nominal: B.jumlah, ket: (L.lokal ? 'Pesanan offline' : p.NoPesanan) + ' · ' + (p.MejaID ? namaMeja(p.MejaID) : LABEL_TIPE[p.TipePesanan]) + (B.mode !== 'Penuh' ? ' · sebagian' : ''),
+      selesai: function () { HALAMAN.m4.bayar(); } });
   },
   perbaruiKembalian: function () {
     const terima = bacaRupiah($('m4-diterima').value);
@@ -2123,6 +2367,7 @@ $('m4-orang').addEventListener('input', function () { HALAMAN.m4.render(); });
 $('m4-ke').addEventListener('change', function () { HALAMAN.m4.perbaruiJumlah(); });
 $('m4-item').addEventListener('change', function () { HALAMAN.m4.perbaruiJumlah(); });
 $('m4-metode').addEventListener('click', function (e) { const b = e.target.closest('[data-metode]'); if (b) { B.metode = b.getAttribute('data-metode'); HALAMAN.m4.render(); } });
+$('m4-qris').addEventListener('click', function (e) { if (e.target.closest('[data-qris-buka]')) HALAMAN.m4.bukaQris(); });
 $('m4-cepat').addEventListener('click', function (e) { const b = e.target.closest('[data-uang]'); if (b) { setRupiah($('m4-diterima'), b.getAttribute('data-uang')); HALAMAN.m4.perbaruiKembalian(); } });
 $('m4-diterima').addEventListener('input', function () { HALAMAN.m4.perbaruiKembalian(); });
 $('btn-m4-bayar').addEventListener('click', function () { HALAMAN.m4.bayar(); });
@@ -3198,6 +3443,7 @@ $('m7-piutang').addEventListener('click', function (e) {
   $('bp-info').textContent = p.NoPesanan + ' · sisa ' + rp(p.Sisa);
   setRupiah($('bp-jumlah'), p.Sisa);
   isiSelect($('bp-metode'), (S.pilihan.MetodeNonKasbon || []).map(function (m) { return { v: m, t: LABEL_METODE[m] || m }; }), null, 'Tunai');
+  $('btn-bp-qris').hidden = true;
   $('bp-jumlah').dataset.maks = p.Sisa;
   bukaModal('modal-piutang');
 });
@@ -3215,6 +3461,13 @@ $('form-piutang').addEventListener('submit', function (e) {
     S.dashboard = null;
     HALAMAN.m7.muat();
   }).catch(function (e) { if (e.antre) tutupModal('modal-piutang'); else gagal(e); }).finally(function () { tombolMuat($('btn-bp-simpan'), false); });
+});
+$('bp-metode').addEventListener('change', function () { $('btn-bp-qris').hidden = this.value !== 'QRIS' || !qrisToko(); });
+$('btn-bp-qris').addEventListener('click', function () {
+  const j = bacaRupiah($('bp-jumlah').value), maks = num($('bp-jumlah').dataset.maks);
+  if (j < 1) return tandaiSalah($('bp-jumlah'), 'Isi jumlah bayar.');
+  if (j > maks) return tandaiSalah($('bp-jumlah'), 'Maksimal ' + rp(maks) + '.');
+  bukaQris({ nominal: j, ket: 'Bayar kasbon · ' + $('bp-info').textContent, selesai: function () { $('form-piutang').requestSubmit(); } });
 });
 // ===== AKHIR BLOK: M7_PELANGGAN =====
 
@@ -4058,6 +4311,8 @@ HALAMAN.m13 = {
     $('st-batas-jam').value = p.BatasJamKerja || 8;
     $('st-jam-buka').value = p.JamBuka || '08:00';
     $('st-jam-tutup').value = p.JamTutup || '22:00';
+    $('st-qris').value = p.QrisStatis || '';
+    infoQrisPengaturan();
     this.muatBackup();
   },
   // ---------- Backup data (Admin/Owner) ----------
@@ -4188,13 +4443,50 @@ $('form-toko').addEventListener('submit', function (e) {
   const batasJam = num($('st-batas-jam').value);
   if (batasJam < 1 || batasJam > 24) return tandaiSalah($('st-batas-jam'), 'Batas jam kerja 1 sampai 24 jam.');
   const yt = function (id) { return $(id).checked ? 'Ya' : 'Tidak'; };
+  const qris = $('st-qris').value.replace(/[\r\n\t]+/g, '').trim();
+  if (qris && !cekQris(qris).ok) return tandaiSalah($('st-qris'), cekQris(qris).pesan);
   const data = {
     NamaToko: $('st-nama').value.trim(), Alamat: $('st-alamat').value.trim(), Telepon: $('st-telepon').value.trim(), UrlAplikasi: $('st-url').value.trim(), CatatanStruk: $('st-struk').value.trim(),
     JenisPajak: $('st-jenis').value, TarifPajak: tarif, HargaTermasukPajak: yt('st-termasuk'), KosongkanMejaOtomatis: yt('st-kosongkan'), PesanDariQR: yt('st-qr'),
-    TampilkanFoto: yt('st-foto'), TampilkanHarga: yt('st-harga'), JatuhTempoKasbonHari: tempo, KunciTransaksiSaatTutup: yt('st-kunci'), BatasJamKerja: batasJam, JamBuka: $('st-jam-buka').value || '08:00', JamTutup: $('st-jam-tutup').value || '22:00'
+    TampilkanFoto: yt('st-foto'), TampilkanHarga: yt('st-harga'), JatuhTempoKasbonHari: tempo, KunciTransaksiSaatTutup: yt('st-kunci'), BatasJamKerja: batasJam, JamBuka: $('st-jam-buka').value || '08:00', JamTutup: $('st-jam-tutup').value || '22:00',
+    QrisStatis: qris
   };
   tombolMuat($('btn-toko-simpan'), true);
-  panggil('simpanPengaturan', data).then(function (p) { S.pengaturan = p; if (p.UrlAplikasi) S.urlApp = p.UrlAplikasi; simpanCache(); toast('Pengaturan disimpan.', 'sukses'); segarkanStatusOps(); }).catch(gagal).finally(function () { tombolMuat($('btn-toko-simpan'), false); });
+  panggil('simpanPengaturan', data).then(function (p) { S.pengaturan = p; if (p.UrlAplikasi) S.urlApp = p.UrlAplikasi; simpanCache(); infoQrisPengaturan(); toast('Pengaturan disimpan.', 'sukses'); segarkanStatusOps(); }).catch(gagal).finally(function () { tombolMuat($('btn-toko-simpan'), false); });
+});
+// QRIS toko di Pengaturan: periksa kode, baca dari foto, uji tampilan
+function infoQrisPengaturan() {
+  const v = $('st-qris').value.replace(/[\r\n\t]+/g, '').trim();
+  const el = $('st-qris-info'), st = $('st-qris-status');
+  if (!v) { el.hidden = true; st.className = 'badge badge-abu'; st.textContent = 'Belum diisi'; $('btn-qris-uji').disabled = true; return; }
+  const c = cekQris(v);
+  el.hidden = false;
+  el.className = 'qris-info ' + (c.ok ? 'qris-info-ok' : 'qris-info-salah');
+  el.innerHTML = c.ok ? '<svg class="ikon"><use href="#i-cek"/></svg><span>Kode valid: <b>' + esc(c.nama) + '</b>' + (c.kota ? ' · ' + esc(c.kota) : '') + (c.nmid ? ' · NMID ' + esc(c.nmid) : '') + (c.statis ? '' : ' · (kode dinamis, nominal lama akan diganti)') + '</span>'
+    : '<svg class="ikon"><use href="#i-awas"/></svg><span>' + esc(c.pesan) + '</span>';
+  const tersimpan = (S.pengaturan.QrisStatis || '') === v;
+  st.className = 'badge ' + (c.ok ? (tersimpan ? 'badge-hijau' : 'badge-kuning') : 'badge-merah');
+  st.textContent = c.ok ? (tersimpan ? 'Aktif' : 'Belum disimpan') : 'Tidak valid';
+  $('btn-qris-uji').disabled = !c.ok;
+}
+$('st-qris').addEventListener('input', infoQrisPengaturan);
+$('st-qris-foto').addEventListener('change', function () {
+  const f = this.files && this.files[0];
+  this.value = '';
+  if (!f) return;
+  if (!('BarcodeDetector' in window)) { toast('Browser ini belum bisa membaca QR dari foto. Buka Pengaturan di Chrome HP Android, atau tempel kode QRIS-nya.', 'error'); return; }
+  let det;
+  try { det = new window.BarcodeDetector({ formats: ['qr_code'] }); } catch (e) { toast('Pembaca QR tidak tersedia di browser ini. Tempel kode QRIS-nya.', 'error'); return; }
+  createImageBitmap(f).then(function (img) { return det.detect(img); }).then(function (hasil) {
+    const k = (hasil || []).map(function (h) { return h.rawValue; }).filter(function (t) { return /^000201/.test(t); })[0];
+    if (!k) { toast('QRIS tidak terbaca di foto. Foto lebih dekat, lurus, dan tidak silau.', 'error'); return; }
+    $('st-qris').value = k;
+    infoQrisPengaturan();
+    toast(cekQris(k).ok ? 'Kode QRIS terbaca. Tekan Simpan pengaturan.' : cekQris(k).pesan, cekQris(k).ok ? 'sukses' : 'error');
+  }).catch(function () { toast('Foto tidak bisa dibaca. Coba foto lain atau tempel kodenya.', 'error'); });
+});
+$('btn-qris-uji').addEventListener('click', function () {
+  bukaQris({ kode: $('st-qris').value.replace(/[\r\n\t]+/g, '').trim(), nominal: 1000, ket: 'Uji coba — scan dan bayar Rp 1.000 untuk memastikan dana masuk ke rekening toko.' });
 });
 $('m13').addEventListener('click', function (e) {
   const b = e.target.closest('[data-aksi]');

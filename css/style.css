@@ -1776,3 +1776,45 @@ textarea.input::placeholder { font-size: 14px; }
   .modal-opname .op-ringkas { flex: 1 1 100%; }
 }
 /* ===== AKHIR BLOK: FITUR_DATA ===== */
+
+/* ===== BLOK: QRIS ===== */
+.input-kode { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px !important; word-break: break-all; }
+.qris-info { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 10px; padding: 10px 12px; border-radius: 12px; font-size: 13px; }
+.qris-info .ikon { flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.qris-info-ok { background: #E7F7EE; color: #0E6B3D; }
+.qris-info-salah { background: var(--merah-soft); color: var(--merah); font-weight: 600; }
+#lbl-qris-foto { cursor: pointer; }
+/* Panel QRIS di Pembayaran */
+.qris-panel { display: flex; gap: 14px; align-items: center; margin: 4px 0 12px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.qris-mini { flex: none; width: 112px; height: 112px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow: hidden; cursor: zoom-in; }
+.qris-mini svg { display: block; width: 100%; height: 100%; }
+.qris-mini-teks { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.qris-mini-teks strong { font-size: 17px; font-weight: 800; }
+.qris-mini-teks span { font-size: 13px; color: var(--muted); }
+.qris-mini-teks .tombol { margin-top: 4px; min-height: 40px; }
+.qris-belum { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; color: var(--muted); }
+.qris-belum .ikon { flex: none; width: 18px; height: 18px; }
+/* Layar QRIS untuk pelanggan */
+.modal-qris .qris-kotak { max-width: 420px; background: #fff; overflow: hidden; }
+.qris-kepala { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; background: #1F2937; color: #fff; }
+.qris-merek { flex: none; font-weight: 900; letter-spacing: .08em; font-size: 15px; padding: 4px 8px; border: 2px solid #fff; border-radius: 6px; }
+.qris-merchant { flex: 1; min-width: 0; font-size: 13px; font-weight: 700; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.qris-kepala .tombol-ikon { color: #fff; background: rgba(255, 255, 255, .12); border-color: transparent; }
+.qris-isi { padding: 14px 18px 6px; text-align: center; overflow-y: auto; }
+.qris-label { margin: 0; font-size: 13px; color: var(--muted); font-weight: 600; }
+.qris-nominal { margin: 2px 0 10px; font-size: clamp(30px, 8vw, 40px); font-weight: 900; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.qris-gambar { width: min(78vw, 320px); margin: 0 auto; }
+.qris-gambar svg { display: block; width: 100%; height: auto; }
+.qris-ket { margin: 8px 0 0; font-size: 13px; font-weight: 700; color: var(--text); }
+.qris-petunjuk { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.qris-kaki { padding: 10px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.qris-cek { margin: 0 0 10px; font-size: 12.5px; color: var(--kuning); background: var(--kuning-soft); padding: 8px 10px; border-radius: 10px; }
+.qris-tombol { display: flex; gap: 8px; }
+.qris-tombol .tombol { flex: 1; min-height: 46px; }
+.modal-qris:fullscreen, .modal-qris.qris-penuh { background: #fff; padding: 0; align-items: center; justify-content: center; }
+.modal-qris:fullscreen .qris-kotak, .modal-qris.qris-penuh .qris-kotak { max-width: none; width: 100%; height: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+.modal-qris:fullscreen .qris-isi, .modal-qris.qris-penuh .qris-isi { flex: 1; display: flex; flex-direction: column; justify-content: center; }
+.modal-qris:fullscreen .qris-gambar, .modal-qris.qris-penuh .qris-gambar { width: min(72vh, 88vw, 520px); }
+.modal-qris:fullscreen .qris-nominal, .modal-qris.qris-penuh .qris-nominal { font-size: clamp(36px, 7vh, 60px); }
+@media (max-width: 480px) { .qris-mini { width: 96px; height: 96px; } }
+/* ===== AKHIR BLOK: QRIS ===== */
